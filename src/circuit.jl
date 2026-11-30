@@ -1,6 +1,6 @@
 # Circuit theory (McRae et al. 2008, Ecology 89:2712-2724), exact grounded-Laplacian
 # effective resistance & commute-time distance, current density & omnidirectional pinch-point
-# maps, and Catlab-free OpenResistanceNetwork gluing & Kron reduction (Baez & Fong 2018).
+# maps, and OpenResistanceNetwork boundary gluing & exact Kron reduction.
 
 # ------------------------------------------------------------------------------
 # Combinatorial Laplacian & connected components
@@ -536,16 +536,14 @@ function omnidirectional_current_map(surf::ResistanceSurface;
 end
 
 # ------------------------------------------------------------------------------
-# Open Resistor Networks, Kron Reduction (Schur Complement), & Gluing
-# (Catlab-free core for Baez & Fong 2018 decorated cospans of passive linear networks)
+# Open Resistor Networks, Kron Reduction (Schur Complement), & Boundary Gluing
 # ------------------------------------------------------------------------------
 
 """
     OpenResistanceNetwork(name, conductance; node_names=nothing, terminals=Dict())
 
-Immutable passive linear resistor network with named boundary terminals, serving as the
-Catlab-free core representation of Baez & Fong (2018) decorated cospans of electrical
-circuits.
+Immutable passive linear resistor network with named boundary terminals, supporting exact
+Schur-complement (Kron) reduction and boundary gluing across external ports.
 
 Fields:
 - `name::Symbol`: network label.
@@ -757,16 +755,16 @@ end
                              pairings; name=Symbol(net1.name, :_, net2.name),
                              keep_shared_ports=false) -> OpenResistanceNetwork
 
-Glue two [`OpenResistanceNetwork`](@ref)s along paired boundary terminals by quotienting
-paired vertices (pushout in `FinSet` with parallel summation of conductances, i.e.
-`L_glued = P1' L1 P1 + P2' L2 P2` — Baez & Fong 2018).
+Glue two [`OpenResistanceNetwork`](@ref)s along paired boundary terminals by merging paired
+vertices and summing parallel conductances (`L_glued = P1' L1 P1 + P2' L2 P2`, where `P1`
+and `P2` are the vertex-incidence maps onto the merged vertex set).
 
 `pairings` may be:
 - A port pair `port1::Symbol => port2::Symbol` (for example `:east => :west`), pairing
   `net1.terminals[port1][k]` with `net2.terminals[port2][k]` in order; or
 - A vector of vertex pairs `[(u1, v2), ...]` specified by vertex index or `Symbol` name.
 
-Disjoint union (`otimes` in the categorical companion) is obtained by passing `pairings = []`.
+Passing `pairings = []` forms the disjoint union of the two networks.
 """
 function glue_resistance_networks(net1::OpenResistanceNetwork,
                                   net2::OpenResistanceNetwork,
@@ -803,7 +801,7 @@ function glue_resistance_networks(net1::OpenResistanceNetwork,
         end
     end
 
-    # Disjoint-set union over the N1 + N2 vertices to support arbitrary pushout identifications
+    # Disjoint-set union over the N1 + N2 vertices to support arbitrary vertex identifications
     total_raw = N1 + N2
     parent = collect(1:total_raw)
     function find_root(x::Int)

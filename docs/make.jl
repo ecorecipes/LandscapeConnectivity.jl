@@ -22,8 +22,7 @@ function tutorial_pages()
     end
 end
 
-reference = Any["Categorical Blueprint" => "categorical.md",
-                "API Reference" => ["Resistance surfaces, least-cost and circuit theory" => "api/resistance_circuit.md",
+reference = Any["API Reference" => ["Resistance surfaces, least-cost and circuit theory" => "api/resistance_circuit.md",
                                     "Habitat availability and dendritic river networks" => "api/habitat_rivers.md",
                                     "FRAGSTATS, metapopulations and movement (iSSF)" => "api/fragstats_metapop_movement.md",
                                     "Ecosystem interfaces, extensions and exceptions" => "api/extensions.md"]]

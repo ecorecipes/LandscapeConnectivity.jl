@@ -14,9 +14,8 @@ step-selection functions in Julia 1.13 for the `ecorecipes` ecosystem.
 - **Circuit theory & open resistor networks**: McRae et al. (2008) sparse combinatorial
   `graph_laplacian`, grounded-Laplacian `effective_resistance`,
   `pairwise_resistance_matrix`, `commute_distance`, `current_density_map`,
-  `omnidirectional_current_map`, plus Catlab-free Baez & Fong (2018)
-  `OpenResistanceNetwork` Kron reduction (`schur_complement_network`) and boundary
-  gluing (`glue_resistance_networks`).
+  `omnidirectional_current_map`, plus `OpenResistanceNetwork` Schur-complement / Kron
+  reduction (`schur_complement_network`) and boundary gluing (`glue_resistance_networks`).
 - **Habitat availability indices**: Saura & Pascual-Hortal (2007) `IIC` and `PC` plus the
   exact Saura & Rubio (2010) three-fraction decomposition
   `dPC = dPC_intra + dPC_flux + dPC_connector` (`patch_importance_dpc`).

@@ -118,7 +118,7 @@ struct ISSFResult
     converged::Bool
 end
 
-# Zero-Core.Box callable functor for ForwardDiff + Optim conditional logistic NLL
+# Zero-Core.Box callable struct for ForwardDiff + Optim conditional logistic NLL
 struct _ISSFNLL
     X::Matrix{Float64}
     strata_rows::Vector{Vector{Int}}

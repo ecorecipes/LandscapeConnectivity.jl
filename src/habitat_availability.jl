@@ -221,7 +221,7 @@ end
 
 Compute the exact `n × n` matrix of maximum-product path probabilities
 `p^*_{ij} = max_{paths i → j} ∏_{e ∈ path} p_e` across all multi-step paths in `net`
-(isomorphic to shortest-path lengths under `-log(p_e)` in the tropical Lawvere semiring).
+by solving all-pairs shortest paths under edge weights `-log(p_e)`.
 """
 function max_product_probabilities(net::HabitatNetwork)
     n = length(net.areas)

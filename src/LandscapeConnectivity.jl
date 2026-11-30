@@ -14,8 +14,8 @@ Provides:
 - **Circuit theory & open resistor networks**: McRae et al. (2008)
   [`graph_laplacian`](@ref), [`effective_resistance`](@ref),
   [`pairwise_resistance_matrix`](@ref), [`commute_distance`](@ref),
-  [`current_density_map`](@ref), [`omnidirectional_current_map`](@ref), and Catlab-free
-  Baez–Fong open resistor networks ([`OpenResistanceNetwork`](@ref),
+  [`current_density_map`](@ref), [`omnidirectional_current_map`](@ref), and open resistor
+  networks with boundary terminals ([`OpenResistanceNetwork`](@ref),
   [`schur_complement_network`](@ref), [`glue_resistance_networks`](@ref)).
 - **Habitat availability indices**: Saura & Pascual-Hortal (2007) & Saura & Rubio (2010)
   [`HabitatNetwork`](@ref), [`integral_index_of_connectivity`](@ref),
@@ -36,8 +36,6 @@ Provides:
   [`ConnectivityManagementProblem`](@ref) implementing `EcologicalInterfaces`, plus
   optional extensions for `ResilienceCore`, `DecisionAnalysis`, `ConservationPlanning`, and
   `EcologicalDistributionModels`.
-
-Strictly Catlab-free core (ADR 0009).
 """
 module LandscapeConnectivity
 
@@ -58,7 +56,7 @@ using SpecialFunctions: besseli, erfc
 using Statistics: mean, var
 using Tables: Tables
 
-# Exceptions (ADR 0013)
+# Exceptions
 export ConnectivityError, ResistanceDomainError, GraphTopologyError, MovementModelError,
        MissingConnectivityExtensionError
 

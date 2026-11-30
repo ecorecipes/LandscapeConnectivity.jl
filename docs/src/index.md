@@ -26,12 +26,11 @@ step-selection functions in Julia 1.13 for the `ecorecipes` ecosystem.
     [`simulate_ifm`](@ref).
   - Avgar et al. (2016; 2017) [`StepData`](@ref), [`fit_issf`](@ref), [`rss`](@ref),
     [`log_rss`](@ref), [`simulate_movement`](@ref), and [`sample_available_steps`](@ref).
-- **Strictly Catlab-free core (ADR 0009)**: zero dependency on `Catlab`, `GATlab`, or
-  `ACSets`, and zero export or definition of reserved categorical or regret identifiers.
-  Open resistor network gluing ([`OpenResistanceNetwork`](@ref),
-  [`schur_complement_network`](@ref), [`glue_resistance_networks`](@ref)) lives cleanly in
-  the core; see the [Categorical Blueprint](categorical.md) for the companion
-  `CategoricalLandscapeConnectivity.jl` design.
+- **Open resistor networks & exact Kron reduction**: [`OpenResistanceNetwork`](@ref)
+  represents passive linear resistor networks with named boundary terminals, supporting
+  exact Schur-complement / Kron reduction ([`schur_complement_network`](@ref)) and
+  boundary gluing ([`glue_resistance_networks`](@ref)) that preserve pairwise effective
+  resistances across external terminals.
 - **Ecosystem weak-dependency extensions**:
   - `ResilienceCore`: `ResilienceCore.ProjectionMatrix(::MetapopulationLandscape)`,
     `derivation_events`, `derivation_ledger`, and [`resistance_coarsening_bound`](@ref).

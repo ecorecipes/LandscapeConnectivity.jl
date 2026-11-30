@@ -39,7 +39,7 @@ $$\mathrm{dPC}_k = \mathrm{dPC}_{\mathrm{intra}, k} + \mathrm{dPC}_{\mathrm{flux
 This case study reproduces both landmark analyses live in
 `LandscapeConnectivity.jl`, including Keeley et al. (2016) nonlinear
 suitability-to-resistance transformations, least-cost corridors versus
-circuit current pinch-points, exact Baez–Fong Kron reduction and
+circuit current pinch-points, exact Schur-complement (Kron) reduction and
 `ResilienceCore` coarsening certificates, and a stepping-stone network
 in which a tiny corridor patch (under 2% of total habitat area) holds
 the highest connector importance in the entire landscape.
@@ -226,7 +226,7 @@ corridors and pinpoints the critical single-cell choke point at
 
 Large landscapes can be tiled into `OpenResistanceNetwork` blocks,
 reduced exactly to their boundary terminals via
-`schur_complement_network` (Baez & Fong 2018), or coarsened spatially
+`schur_complement_network` (exact Schur-complement / Kron reduction), or coarsened spatially
 with certified effective-resistance bounds via
 `ResilienceCore.CoarseningBound`:
 
@@ -366,7 +366,7 @@ png_figure(plt_dpc)
   `effective_resistance` and `current_density_map` quantify
   multi-pathway corridor redundancy and expose narrow movement
   pinch-points invisible to `least_cost_distance` alone.
-- **Exact compositionality**: `schur_complement_network` preserves every
+- **Exact Kron reduction**: `schur_complement_network` preserves every
   pairwise boundary effective resistance to floating-point precision,
   while `resistance_coarsening_bound` certifies raster aggregation error
   in `ResilienceCore`.

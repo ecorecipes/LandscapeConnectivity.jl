@@ -22,7 +22,7 @@ resistance_from_sdm
 resistance_coarsening_bound
 ```
 
-## Typed Exception Hierarchy (ADR 0013)
+## Typed Exception Hierarchy
 
 ```@docs
 ConnectivityError
