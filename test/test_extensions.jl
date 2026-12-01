@@ -31,11 +31,17 @@
     R_mat = fill(20.0, 4, 4)
     R_mat[:, 1] .= 1.0
     R_mat[:, 4] .= 1.0
-    surf = ResistanceSurface(R_mat)
+    surf = ResistanceSurface(R_mat; orientation=:south_up)
     prob_s = ConnectivityManagementProblem(surf; focal_pairs=[((2, 1), (2, 4))])
     a_corr = CorridorRestorationAction(:open_bridge, [(2, 2), (2, 3)], 1.0; cost=8.0)
-    o_s0 = outcome(prob_s, simulate(prob_s))
-    o_s1 = outcome(prob_s, simulate(apply_action(prob_s, a_corr)))
+    prob_s_scaled = with_parameters(prob_s, (; resistance_multiplier=1.5))
+    @test spatial_orientation(prob_s_scaled.target) === :south_up
+    sol_s0 = simulate(prob_s)
+    sol_s1 = simulate(apply_action(prob_s, a_corr))
+    @test spatial_orientation(sol_s0.surface) === :south_up
+    @test spatial_orientation(sol_s1.surface) === :south_up
+    o_s0 = outcome(prob_s, sol_s0)
+    o_s1 = outcome(prob_s, sol_s1)
     @test o_s1.mean_effective_resistance < o_s0.mean_effective_resistance
     @test o_s1.mean_least_cost < o_s0.mean_least_cost
 
@@ -159,6 +165,7 @@
     elev = [100.0 * r + 20.0 * c for r in 1:5, c in 1:6]
     mask = trues(5, 6)
     mask[3, 3] = false
+    mask[1, 2] = false
     grid = EcologicalDistributionModels.EnvironmentalGrid(xs, ys, (; elev=elev);
                                                           mask=mask, crs="EPSG:32618")
     vals = [mask[r, c] ? clamp(0.1 + 0.15 * r, 0.0, 1.0) : NaN for r in 1:5, c in 1:6]
@@ -169,8 +176,22 @@
     @test size(rs_sdm) == (5, 6)
     @test spatial_crs(rs_sdm) == "EPSG:32618"
     @test spatial_resolution(rs_sdm) == (; dx=1.0, dy=1.0)
+    @test spatial_orientation(rs_sdm) === :south_up
     @test isinf(rs_sdm.resistance[3, 3])  # masked SDM cell -> impassable barrier
+    @test isinf(rs_sdm.resistance[1, 2])
     @test rs_sdm.resistance[5, 1] < rs_sdm.resistance[1, 1]  # higher suit -> lower res
+
+    # Explicit orientation=:north_up auto-flips rows so northern high-suitability moves to row 1
+    rs_sdm_north = resistance_from_sdm(pred; method=:neg_exp, c=3.0, min_res=1.0,
+                                       max_res=50.0, orientation=:north_up)
+    @test spatial_orientation(rs_sdm_north) === :north_up
+    @test rs_sdm_north.resistance == reverse(rs_sdm.resistance; dims=1)
+    @test isinf(rs_sdm_north.resistance[5, 2])  # southern masked cell (1,2) flips to row 5
+    @test rs_sdm_north.resistance[1, 1] < rs_sdm_north.resistance[5, 1]
+    @test reorient_surface(rs_sdm_north, :south_up) == rs_sdm
+    rs_sdm_none = resistance_from_sdm(pred; orientation=nothing)
+    @test spatial_orientation(rs_sdm_none) === nothing
+    @test_throws ArgumentError resistance_from_sdm(pred; orientation=:invalid)
 
     # Intensity (unbounded > 1) prediction with automatic normalisation
     pred_int = EcologicalDistributionModels.SpatialPrediction(grid,
@@ -178,6 +199,7 @@
                                                                for r in 1:5, c in 1:6],
                                                               nothing, :intensity, :ippp)
     rs_int = resistance_from_sdm(pred_int; method=:linear, min_res=1.0, max_res=20.0)
+    @test spatial_orientation(rs_int) === :south_up
     @test isapprox(rs_int.resistance[5, 1], 1.0; atol=1e-12)
     @test isapprox(rs_int.resistance[1, 1], 20.0; atol=1e-12)
 end

@@ -215,7 +215,8 @@ function _apply_params_to_target(s::ResistanceSurface, θ::NamedTuple)
             isfinite(R[i]) && (R[i] = R[i]^pw)
         end
     end
-    return ResistanceSurface(R; dx=s.dx, dy=s.dy, origin=s.origin, crs=s.crs)
+    return ResistanceSurface(R; dx=s.dx, dy=s.dy, origin=s.origin, crs=s.crs,
+                             orientation=s.orientation)
 end
 
 function _apply_params_to_target(net::HabitatNetwork, θ::NamedTuple)
@@ -323,7 +324,8 @@ function EcologicalInterfaces.simulate(prob::ConnectivityManagementProblem{Resis
             idx = _resolve_cell(s, cell)
             R[idx] = a.new_resistance[i]
         end
-        ResistanceSurface(R; dx=s.dx, dy=s.dy, origin=s.origin, crs=s.crs)
+        ResistanceSurface(R; dx=s.dx, dy=s.dy, origin=s.origin, crs=s.crs,
+                          orientation=s.orientation)
     else
         throw(ArgumentError("unsupported action type $(typeof(a)) for ResistanceSurface"))
     end
@@ -489,11 +491,15 @@ end
 
 """
     resistance_from_sdm(pred; method=:neg_exp, c=2.0, min_res=1.0, max_res=100.0,
-                        normalize_suitability=true) -> ResistanceSurface
+                        normalize_suitability=true,
+                        orientation=EcologicalInterfaces.spatial_orientation(pred.grid)) -> ResistanceSurface
 
 Convert an `EcologicalDistributionModels.SpatialPrediction` into a
 [`ResistanceSurface`](@ref) using Keeley et al. (2016) suitability-to-resistance
-transformations, preserving spatial resolution, extent, CRS, and masked barriers.
+transformations, preserving spatial resolution, extent, CRS, orientation, and masked
+barriers. When `orientation` differs from `spatial_orientation(pred.grid)` (for example
+requesting `orientation = :north_up` from a `:south_up` `EnvironmentalGrid`), rows are
+automatically reoriented via [`reorient_surface`](@ref).
 
 Requires `using EcologicalDistributionModels` (extension
 `LandscapeConnectivityEDMExt`).
@@ -558,11 +564,13 @@ Tables.rowaccess(::Type{ResistanceSurface}) = true
 function Tables.rows(surf::ResistanceSurface)
     ny, nx = size(surf.resistance)
     ox, oy = surf.origin
+    north_up = surf.orientation === :north_up
     rows = NamedTuple[]
     sizehint!(rows, ny * nx)
     for c in 1:nx, r in 1:ny
+        y = north_up ? oy + (ny - r + 0.5) * surf.dy : oy + (r - 0.5) * surf.dy
         push!(rows,
-              (; row=r, col=c, x=ox + (c - 0.5) * surf.dx, y=oy + (r - 0.5) * surf.dy,
+              (; row=r, col=c, x=ox + (c - 0.5) * surf.dx, y=y,
                resistance=surf.resistance[r, c]))
     end
     return rows
@@ -612,7 +620,8 @@ function Base.show(io::IO, ::MIME"text/plain", s::ResistanceSurface)
             " barriers; dx=", _fmt_num(s.dx; digits=3), ", dy=", _fmt_num(s.dy; digits=3),
             ", crs=", s.crs === nothing ? "none" : s.crs, ")")
     print(io, "  finite resistance range: [", _fmt_num(lo; digits=3), ", ",
-          _fmt_num(hi; digits=3), "]")
+          _fmt_num(hi; digits=3), "], orientation=",
+          s.orientation === nothing ? "none" : string(":", s.orientation))
     return nothing
 end
 

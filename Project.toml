@@ -1,6 +1,6 @@
 name = "LandscapeConnectivity"
 uuid = "b760f845-b426-4ab4-8e34-5d4dbe26d3f7"
-version = "0.1.0"
+version = "0.1.1"
 authors = ["Simon Frost"]
 
 [deps]
@@ -41,7 +41,7 @@ Aqua = "0.8"
 ConservationPlanning = "0.1"
 DecisionAnalysis = "0.1"
 EcologicalDistributionModels = "0.1"
-EcologicalInterfaces = "0.1"
+EcologicalInterfaces = "0.1.2"
 ForwardDiff = "1"
 Graphs = "1"
 HiGHS = "1"

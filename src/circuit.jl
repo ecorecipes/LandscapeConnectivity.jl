@@ -629,6 +629,10 @@ end
 
 Wrap a [`ResistanceSurface`](@ref) conductance graph as an [`OpenResistanceNetwork`](@ref)
 with named border terminal ports selected from `(:west, :east, :north, :south)`.
+
+The `:north` and `:south` border ports respect `surf.orientation`: `:north` is row `1` when
+`surf.orientation === :north_up` and row `ny` when `surf.orientation` is `:south_up` or
+`nothing` (and `:south` is the opposite border row).
 """
 function open_network_from_surface(surf::ResistanceSurface;
                                    name::Union{Symbol,AbstractString}=:surface,
@@ -639,6 +643,8 @@ function open_network_from_surface(surf::ResistanceSurface;
     W = conductance_graph(surf; directions, combine)
     prefix = String(name)
     nnames = Symbol[Symbol(prefix, :_, r, :_, c) for c in 1:nx for r in 1:ny]
+    north_row = surf.orientation === :north_up ? 1 : ny
+    south_row = surf.orientation === :north_up ? ny : 1
     tdict = Dict{Symbol,Vector{Int}}()
     for p in ports
         psym = Symbol(p)
@@ -647,9 +653,9 @@ function open_network_from_surface(surf::ResistanceSurface;
         elseif psym === :east
             tdict[:east] = Int[cell_index(surf, r, nx) for r in 1:ny]
         elseif psym === :north
-            tdict[:north] = Int[cell_index(surf, 1, c) for c in 1:nx]
+            tdict[:north] = Int[cell_index(surf, north_row, c) for c in 1:nx]
         elseif psym === :south
-            tdict[:south] = Int[cell_index(surf, ny, c) for c in 1:nx]
+            tdict[:south] = Int[cell_index(surf, south_row, c) for c in 1:nx]
         else
             throw(ArgumentError("unknown border port :$psym; expected :west, :east, :north, or :south"))
         end

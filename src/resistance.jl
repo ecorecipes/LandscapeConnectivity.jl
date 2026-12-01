@@ -4,7 +4,7 @@
 
 """
     ResistanceSurface(resistance; cell_size=1.0, dx=cell_size, dy=cell_size,
-                      origin=(0.0, 0.0), crs=nothing)
+                      origin=(0.0, 0.0), crs=nothing, orientation=nothing)
 
 Immutable 2D landscape resistance grid implementing
 `EcologicalInterfaces.AbstractSpatialDomain`.
@@ -16,9 +16,13 @@ Fields:
 - `dy::Float64`: vertical cell spacing (`> 0`).
 - `origin::Tuple{Float64,Float64}`: `(xmin, ymin)` lower-left spatial origin of the raster.
 - `crs::Union{Nothing,String}`: optional coordinate reference system identifier.
+- `orientation::Union{Nothing,Symbol}`: optional vertical raster orientation convention
+  (`:south_up`, `:north_up`, or `nothing` when unspecified).
 
-Implements `EcologicalInterfaces.spatial_crs`, `spatial_extent`, and `spatial_resolution`.
-Linear cell indices follow Julia column-major `LinearIndices(size(resistance))`.
+Implements `EcologicalInterfaces.spatial_crs`, `spatial_extent`, `spatial_resolution`, and
+`spatial_orientation`. Use [`reorient_surface`](@ref) to convert between `:south_up` and
+`:north_up` orientations. Linear cell indices follow Julia column-major
+`LinearIndices(size(resistance))`.
 """
 struct ResistanceSurface <: EcologicalInterfaces.AbstractSpatialDomain
     resistance::Matrix{Float64}
@@ -26,13 +30,15 @@ struct ResistanceSurface <: EcologicalInterfaces.AbstractSpatialDomain
     dy::Float64
     origin::Tuple{Float64,Float64}
     crs::Union{Nothing,String}
+    orientation::Union{Nothing,Symbol}
 
     function ResistanceSurface(resistance::AbstractMatrix{<:Real};
                                cell_size::Real=1.0,
                                dx::Real=cell_size,
                                dy::Real=cell_size,
                                origin::Tuple{<:Real,<:Real}=(0.0, 0.0),
-                               crs::Union{Nothing,AbstractString}=nothing)
+                               crs::Union{Nothing,AbstractString}=nothing,
+                               orientation::Union{Nothing,Symbol}=nothing)
         ny, nx = size(resistance)
         (ny >= 1 && nx >= 1) ||
             throw(ResistanceDomainError(:resistance, size(resistance),
@@ -57,8 +63,10 @@ struct ResistanceSurface <: EcologicalInterfaces.AbstractSpatialDomain
         (isfinite(ox) && isfinite(oy)) ||
             throw(ResistanceDomainError(:origin, origin,
                                         "origin coordinates must be finite"))
+        orientation in (nothing, :south_up, :north_up) ||
+            throw(ArgumentError("orientation must be nothing, :south_up, or :north_up, got $(repr(orientation))"))
         crs_s = crs === nothing ? nothing : String(crs)
-        return new(R, dx_f, dy_f, (ox, oy), crs_s)
+        return new(R, dx_f, dy_f, (ox, oy), crs_s, orientation)
     end
 end
 
@@ -119,11 +127,13 @@ end
 
 function Base.:(==)(a::ResistanceSurface, b::ResistanceSurface)
     return a.dx == b.dx && a.dy == b.dy && a.origin == b.origin && a.crs == b.crs &&
-           a.resistance == b.resistance
+           a.orientation === b.orientation && a.resistance == b.resistance
 end
 
 function Base.hash(s::ResistanceSurface, h::UInt)
-    return hash(s.crs, hash(s.origin, hash(s.dy, hash(s.dx, hash(s.resistance, h)))))
+    return hash(s.orientation,
+                hash(s.crs,
+                     hash(s.origin, hash(s.dy, hash(s.dx, hash(s.resistance, h))))))
 end
 
 EcologicalInterfaces.spatial_crs(s::ResistanceSurface) = s.crs
@@ -138,11 +148,36 @@ function EcologicalInterfaces.spatial_resolution(s::ResistanceSurface)
     return (; dx=s.dx, dy=s.dy)
 end
 
+EcologicalInterfaces.spatial_orientation(s::ResistanceSurface) = s.orientation
+
+"""
+    reorient_surface(surf::ResistanceSurface, target::Symbol) -> ResistanceSurface
+
+Return a new [`ResistanceSurface`](@ref) with `orientation = target` (`:south_up` or
+`:north_up`), preserving `dx`, `dy`, `origin`, and `crs`.
+
+- When switching between `:south_up` and `:north_up`, reverses the raster rows
+  (`reverse(surf.resistance; dims=1)`) so that physical north–south coordinates remain
+  aligned.
+- When `surf.orientation === target`, returns a copy without reversing rows.
+- When `surf.orientation === nothing` (previously unspecified), returns a copy tagged with
+  `orientation = target` without reversing rows.
+"""
+function reorient_surface(surf::ResistanceSurface, target::Symbol)
+    target in (:south_up, :north_up) ||
+        throw(ArgumentError("target orientation must be :south_up or :north_up, got $(repr(target))"))
+    needs_flip = (surf.orientation === :south_up && target === :north_up) ||
+                 (surf.orientation === :north_up && target === :south_up)
+    R = needs_flip ? reverse(surf.resistance; dims=1) : copy(surf.resistance)
+    return ResistanceSurface(R; dx=surf.dx, dy=surf.dy, origin=surf.origin, crs=surf.crs,
+                             orientation=target)
+end
+
 """
     suitability_to_resistance(S::AbstractMatrix{<:Real};
                               method=:neg_exp, c=2.0, min_res=1.0, max_res=100.0,
                               cell_size=1.0, dx=cell_size, dy=cell_size,
-                              origin=(0.0, 0.0), crs=nothing,
+                              origin=(0.0, 0.0), crs=nothing, orientation=nothing,
                               nan_as_barrier=true) -> ResistanceSurface
 
 Transform a habitat suitability matrix `S` with finite entries in `[0, 1]` into a
@@ -170,6 +205,7 @@ function suitability_to_resistance(S::AbstractMatrix{<:Real};
                                    dy::Real=cell_size,
                                    origin::Tuple{<:Real,<:Real}=(0.0, 0.0),
                                    crs::Union{Nothing,AbstractString}=nothing,
+                                   orientation::Union{Nothing,Symbol}=nothing,
                                    nan_as_barrier::Bool=true)
     method in (:neg_exp, :linear, :power, :inverse) ||
         throw(ArgumentError("method must be :neg_exp, :linear, :power, or :inverse, got :$method"))
@@ -219,7 +255,7 @@ function suitability_to_resistance(S::AbstractMatrix{<:Real};
             R[i, j] = (rmin * rmax) / (rmin + span * h)
         end
     end
-    return ResistanceSurface(R; dx, dy, origin, crs)
+    return ResistanceSurface(R; dx, dy, origin, crs, orientation)
 end
 
 """
@@ -294,7 +330,7 @@ function coarsen_resistance(surf::ResistanceSurface, factor::Integer;
         end
     end
     return ResistanceSurface(R_coarse; dx=surf.dx * f, dy=surf.dy * f, origin=surf.origin,
-                             crs=surf.crs)
+                             crs=surf.crs, orientation=surf.orientation)
 end
 
 """

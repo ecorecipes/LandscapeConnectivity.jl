@@ -42,8 +42,8 @@ module LandscapeConnectivity
 using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction,
                             AbstractSpatialDomain, NoIntervention, apply_action,
                             draw_weights, no_intervention, outcome, parameter_draws,
-                            simulate, spatial_crs, spatial_extent, spatial_resolution,
-                            with_parameters
+                            simulate, spatial_crs, spatial_extent, spatial_orientation,
+                            spatial_resolution, with_parameters
 using ForwardDiff: ForwardDiff
 using Graphs: Graphs
 using LinearAlgebra: Diagonal, Symmetric, cholesky, dot, eigen, issuccess, lu, mul!, norm
@@ -62,7 +62,7 @@ export ConnectivityError, ResistanceDomainError, GraphTopologyError, MovementMod
 
 # Resistance surfaces & least-cost modelling
 export ResistanceSurface, LeastCostPath, LeastCostCorridor
-export n_cells, cell_index, cell_coords, coarsen_resistance
+export n_cells, cell_index, cell_coords, coarsen_resistance, reorient_surface
 export suitability_to_resistance, conductance_graph
 export least_cost_distance, pairwise_least_cost_matrix, least_cost_path,
        least_cost_corridor

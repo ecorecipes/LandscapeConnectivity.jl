@@ -11,12 +11,52 @@
     @test spatial_crs(surf) == "EPSG:32618"
     @test spatial_resolution(surf) == (; dx=10.0, dy=20.0)
     @test spatial_extent(surf) == (; xmin=100.0, xmax=130.0, ymin=200.0, ymax=260.0)
+    @test spatial_orientation(surf) === nothing
     @test cell_index(surf, 2, 3) == 8
     @test cell_coords(surf, 8) == (2, 3)
     @test surf == ResistanceSurface(copy(surf.resistance); dx=10.0, dy=20.0,
                                     origin=(100.0, 200.0), crs="EPSG:32618")
+    @test hash(surf) == hash(ResistanceSurface(copy(surf.resistance); dx=10.0, dy=20.0,
+                                               origin=(100.0, 200.0), crs="EPSG:32618"))
     @test Tables.istable(typeof(surf))
     @test length(collect(Tables.rows(surf))) == 9
+
+    # Spatial orientation validation, equality/hash, reorient_surface & Tables.rows
+    s_south = ResistanceSurface(copy(surf.resistance); dx=10.0, dy=20.0,
+                                origin=(100.0, 200.0), crs="EPSG:32618",
+                                orientation=:south_up)
+    s_north_raw = ResistanceSurface(copy(surf.resistance); dx=10.0, dy=20.0,
+                                    origin=(100.0, 200.0), crs="EPSG:32618",
+                                    orientation=:north_up)
+    @test spatial_orientation(s_south) === :south_up
+    @test spatial_orientation(s_north_raw) === :north_up
+    @test s_south != surf
+    @test s_south != s_north_raw
+    @test_throws ArgumentError ResistanceSurface([1.0 2.0; 3.0 4.0]; orientation=:east_up)
+
+    s_north = reorient_surface(s_south, :north_up)
+    @test spatial_orientation(s_north) === :north_up
+    @test s_north.resistance == reverse(s_south.resistance; dims=1)
+    @test reorient_surface(s_north, :south_up) == s_south
+    @test reorient_surface(s_south, :south_up) == s_south
+    @test reorient_surface(s_south, :south_up).resistance !== s_south.resistance
+    s_tagged = reorient_surface(surf, :north_up)
+    @test spatial_orientation(s_tagged) === :north_up
+    @test s_tagged.resistance == surf.resistance
+    @test_throws ArgumentError reorient_surface(s_south, :west_up)
+
+    # Tables.rows respects orientation: (x, y) -> resistance is invariant under reorient_surface
+    rows_south = collect(Tables.rows(s_south))
+    rows_north = collect(Tables.rows(s_north))
+    rows_none = collect(Tables.rows(surf))
+    @test rows_none == rows_south
+    map_south = Dict((r.x, r.y) => r.resistance for r in rows_south)
+    map_north = Dict((r.x, r.y) => r.resistance for r in rows_north)
+    @test map_south == map_north
+    # Row 1 is minimum y for :south_up (210.0) and maximum y for :north_up (250.0)
+    @test first(filter(r -> r.row == 1 && r.col == 1, rows_south)).y ≈ 210.0
+    @test first(filter(r -> r.row == 1 && r.col == 1, rows_north)).y ≈ 250.0
+    @test first(filter(r -> r.row == 3 && r.col == 1, rows_north)).y ≈ 210.0
 
     @test_throws ResistanceDomainError ResistanceSurface([0.0 1.0; 1.0 1.0])
     @test_throws ResistanceDomainError ResistanceSurface([-1.0 1.0; 1.0 1.0])
@@ -40,8 +80,11 @@
     end
     # :neg_exp with c > 0 yields lower resistance at h = 0.5 than :linear (concave drop)
     r_ne = suitability_to_resistance([0.5;;]; method=:neg_exp, c=4.0, min_res=1.0,
-                                     max_res=100.0)
-    r_lin = suitability_to_resistance([0.5;;]; method=:linear, min_res=1.0, max_res=100.0)
+                                     max_res=100.0, orientation=:south_up)
+    r_lin = suitability_to_resistance([0.5;;]; method=:linear, min_res=1.0, max_res=100.0,
+                                      orientation=:north_up)
+    @test spatial_orientation(r_ne) === :south_up
+    @test spatial_orientation(r_lin) === :north_up
     @test r_ne.resistance[1, 1] < r_lin.resistance[1, 1]
     @test_throws ResistanceDomainError suitability_to_resistance([1.2;;])
     @test_throws ResistanceDomainError suitability_to_resistance([NaN;;];
@@ -125,10 +168,12 @@
     # ------------------------------------------------------------------
     # 5. Coarsening & OpenResistanceNetwork Kron reduction / gluing
     # ------------------------------------------------------------------
-    s4 = ResistanceSurface(reshape(Float64.(1:16), 4, 4); dx=5.0, dy=5.0)
+    s4 = ResistanceSurface(reshape(Float64.(1:16), 4, 4); dx=5.0, dy=5.0,
+                           orientation=:north_up)
     s2 = coarsen_resistance(s4, 2; aggregation=:harmonic)
     @test size(s2) == (2, 2)
     @test spatial_resolution(s2) == (; dx=10.0, dy=10.0)
+    @test spatial_orientation(s2) === :north_up
     @test_throws ResistanceDomainError coarsen_resistance(s4, 3)
 
     net = open_network_from_surface(spinch; name=:pinch, directions=4, ports=(:west, :east))
@@ -138,6 +183,31 @@
     R_orig = pairwise_resistance_matrix(net.conductance, bn)
     R_red = pairwise_resistance_matrix(red.conductance, collect(1:10))
     @test isapprox(R_orig, R_red; atol=1e-11)
+
+    # open_network_from_surface :north/:south ports respect orientation
+    R_ns = [1.0 2.0 3.0; 4.0 1.5 2.5; 10.0 8.0 6.0]
+    s_ns_south = ResistanceSurface(R_ns; orientation=:south_up)
+    s_ns_north = reorient_surface(s_ns_south, :north_up)
+    s_ns_none = ResistanceSurface(R_ns)
+    net_south = open_network_from_surface(s_ns_south; name=:ns_s, directions=4,
+                                          ports=(:north, :south))
+    net_north = open_network_from_surface(s_ns_north; name=:ns_n, directions=4,
+                                          ports=(:north, :south))
+    net_none = open_network_from_surface(s_ns_none; name=:ns_0, directions=4,
+                                         ports=(:north, :south))
+    # :south_up and nothing have :north on row ny (3) and :south on row 1
+    @test net_south.terminals[:north] == [cell_index(s_ns_south, 3, c) for c in 1:3]
+    @test net_south.terminals[:south] == [cell_index(s_ns_south, 1, c) for c in 1:3]
+    @test net_none.terminals[:north] == [cell_index(s_ns_none, 3, c) for c in 1:3]
+    @test net_none.terminals[:south] == [cell_index(s_ns_none, 1, c) for c in 1:3]
+    # :north_up has :north on row 1 and :south on row ny (3)
+    @test net_north.terminals[:north] == [cell_index(s_ns_north, 1, c) for c in 1:3]
+    @test net_north.terminals[:south] == [cell_index(s_ns_north, 3, c) for c in 1:3]
+    # Pairwise resistances across [:north; :south] terminals are identical under reorientation!
+    bn_s = vcat(net_south.terminals[:north], net_south.terminals[:south])
+    bn_n = vcat(net_north.terminals[:north], net_north.terminals[:south])
+    @test isapprox(pairwise_resistance_matrix(net_south.conductance, bn_s),
+                   pairwise_resistance_matrix(net_north.conductance, bn_n); atol=1e-12)
 
     # Pretty show checks (no errors, <= 80 chars descriptive output)
     @test occursin("ResistanceSurface", sprint(show, MIME("text/plain"), surf))

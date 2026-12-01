@@ -105,4 +105,24 @@
     @test_throws MovementModelError StepData([1, 1], [true, true], [1.0; 2.0;;])
     @test_throws MovementModelError simulate_movement(ResistanceSurface([Inf 1.0; 1.0 1.0]),
                                                       1.0, 0.5, 1.0; start=(0.2, 0.2))
+
+    # Orientation-aware movement lookup: reorienting preserves physical trajectories identically
+    R_asym = [Inf 8.0 6.0;
+              4.0 2.0 3.0;
+              1.0 1.5 5.0]
+    s_mv_south = ResistanceSurface(R_asym; cell_size=1.0, orientation=:south_up)
+    s_mv_north = reorient_surface(s_mv_south, :north_up)
+    # SW corner (0.2, 0.2) is Inf barrier in both :south_up and reoriented :north_up
+    @test_throws MovementModelError simulate_movement(s_mv_south, 1.0, 0.3, 1.0;
+                                                      start=(0.2, 0.2), steps=5)
+    @test_throws MovementModelError simulate_movement(s_mv_north, 1.0, 0.3, 1.0;
+                                                      start=(0.2, 0.2), steps=5)
+    # Starting in NW corner (0.2, 2.5) succeeds and produces identical tracks under both orientations
+    tr_s = simulate_movement(s_mv_south, 1.2, 0.4, 1.0; start=(0.5, 2.5), steps=40,
+                             rng=Xoshiro(314))
+    tr_n = simulate_movement(s_mv_north, 1.2, 0.4, 1.0; start=(0.5, 2.5), steps=40,
+                             rng=Xoshiro(314))
+    @test tr_s.xs == tr_n.xs
+    @test tr_s.ys == tr_n.ys
+    @test tr_s.habitat_values == tr_n.habitat_values
 end

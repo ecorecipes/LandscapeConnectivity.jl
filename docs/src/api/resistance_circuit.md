@@ -20,6 +20,7 @@ n_cells
 cell_index
 cell_coords
 coarsen_resistance
+reorient_surface
 suitability_to_resistance
 conductance_graph
 least_cost_distance

@@ -396,7 +396,8 @@ function _lookup_surface_resistance(surf::ResistanceSurface, x::Float64, y::Floa
     end
     ny, nx = size(surf.resistance)
     col = clamp(floor(Int, (x - ext.xmin) / surf.dx) + 1, 1, nx)
-    row = clamp(floor(Int, (y - ext.ymin) / surf.dy) + 1, 1, ny)
+    row_south = clamp(floor(Int, (y - ext.ymin) / surf.dy) + 1, 1, ny)
+    row = surf.orientation === :north_up ? (ny - row_south + 1) : row_south
     return surf.resistance[row, col]
 end
 
