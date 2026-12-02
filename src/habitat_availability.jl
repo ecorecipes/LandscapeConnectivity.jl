@@ -28,11 +28,13 @@ struct HabitatNetwork
     patch_names::Vector{Symbol}
     binary_threshold::Float64
 
-    function HabitatNetwork(areas::AbstractVector{<:Real},
-                            dispersal_probs::AbstractMatrix{<:Real};
-                            total_landscape_area::Union{Nothing,Real}=nothing,
-                            patch_names::Union{Nothing,AbstractVector}=nothing,
-                            binary_threshold::Real=0.5)
+    function HabitatNetwork(
+            areas::AbstractVector{<:Real},
+            dispersal_probs::AbstractMatrix{<:Real};
+            total_landscape_area::Union{Nothing, Real} = nothing,
+            patch_names::Union{Nothing, AbstractVector} = nothing,
+            binary_threshold::Real = 0.5
+        )
         n = length(areas)
         n >= 1 || throw(GraphTopologyError("HabitatNetwork requires at least one patch"))
         a = Vector{Float64}(undef, n)
@@ -54,7 +56,7 @@ struct HabitatNetwork
         for i in 1:n
             P[i, i] = 1.0
         end
-        if norm(P - transpose(P), Inf) > 1e-10
+        if norm(P - transpose(P), Inf) > 1.0e-10
             throw(GraphTopologyError("dispersal_probs matrix must be symmetric"))
         end
         P = 0.5 .* (P .+ transpose(P))
@@ -64,7 +66,7 @@ struct HabitatNetwork
 
         sum_a = sum(a)
         AL = total_landscape_area === nothing ? sum_a : Float64(total_landscape_area)
-        (isfinite(AL) && AL >= sum_a - 1e-12) ||
+        (isfinite(AL) && AL >= sum_a - 1.0e-12) ||
             throw(ArgumentError("total_landscape_area ($AL) must be finite and >= sum(areas) ($sum_a)"))
         AL = max(AL, sum_a)
 
@@ -98,12 +100,14 @@ dispersal probability matrix `dispersal_probs`, or from an `n × 2` matrix of pa
 coordinates `coords` using the negative exponential dispersal kernel
 `p_{ij} = exp(-alpha * d_{ij})`.
 """
-function habitat_network(areas::AbstractVector{<:Real},
-                         dispersal_probs::AbstractMatrix{<:Real};
-                         alpha::Union{Nothing,Real}=nothing,
-                         total_landscape_area::Union{Nothing,Real}=nothing,
-                         patch_names::Union{Nothing,AbstractVector}=nothing,
-                         binary_threshold::Real=0.5)
+function habitat_network(
+        areas::AbstractVector{<:Real},
+        dispersal_probs::AbstractMatrix{<:Real};
+        alpha::Union{Nothing, Real} = nothing,
+        total_landscape_area::Union{Nothing, Real} = nothing,
+        patch_names::Union{Nothing, AbstractVector} = nothing,
+        binary_threshold::Real = 0.5
+    )
     n = length(areas)
     if alpha !== nothing
         # Coordinate matrix [x y] (n x 2) paired with exponential decay rate alpha
@@ -120,16 +124,24 @@ function habitat_network(areas::AbstractVector{<:Real},
                 dx = Float64(dispersal_probs[i, 1]) - Float64(dispersal_probs[j, 1])
                 dy = Float64(dispersal_probs[i, 2]) - Float64(dispersal_probs[j, 2])
                 (isfinite(dx) && isfinite(dy)) ||
-                    throw(ResistanceDomainError(:coords, (i, j),
-                                                "patch coordinates must be finite"))
+                    throw(
+                    ResistanceDomainError(
+                        :coords, (i, j),
+                        "patch coordinates must be finite"
+                    )
+                )
                 D[i, j] = hypot(dx, dy)
             end
         end
-        return habitat_network_from_distances(areas, D; alpha=af, total_landscape_area,
-                                              patch_names, binary_threshold)
+        return habitat_network_from_distances(
+            areas, D; alpha = af, total_landscape_area,
+            patch_names, binary_threshold
+        )
     end
-    return HabitatNetwork(areas, dispersal_probs; total_landscape_area, patch_names,
-                          binary_threshold)
+    return HabitatNetwork(
+        areas, dispersal_probs; total_landscape_area, patch_names,
+        binary_threshold
+    )
 end
 
 """
@@ -143,13 +155,15 @@ distance matrix `distances` (Euclidean, least-cost, or effective resistance) via
 exponential dispersal kernel `p_{ij} = exp(-alpha * d_{ij})` (with `p_{ij} = 0` when
 `d_{ij} > max_distance` or `isinf(d_{ij})`).
 """
-function habitat_network_from_distances(areas::AbstractVector{<:Real},
-                                        distances::AbstractMatrix{<:Real};
-                                        alpha::Real,
-                                        total_landscape_area::Union{Nothing,Real}=nothing,
-                                        patch_names::Union{Nothing,AbstractVector}=nothing,
-                                        binary_threshold::Real=0.5,
-                                        max_distance::Real=Inf)
+function habitat_network_from_distances(
+        areas::AbstractVector{<:Real},
+        distances::AbstractMatrix{<:Real};
+        alpha::Real,
+        total_landscape_area::Union{Nothing, Real} = nothing,
+        patch_names::Union{Nothing, AbstractVector} = nothing,
+        binary_threshold::Real = 0.5,
+        max_distance::Real = Inf
+    )
     n = length(areas)
     size(distances) == (n, n) ||
         throw(GraphTopologyError("distances has size $(size(distances)), expected ($n, $n)"))
@@ -246,9 +260,11 @@ and `j` (`nl_{ii} = 0`, `nl_{ij} = ∞` if disconnected). Binary edges connect p
 `dispersal_probs[i, j] >= threshold` (and `> 0`) unless an explicit symmetric boolean
 `adjacency` matrix is provided.
 """
-function integral_index_of_connectivity(net::HabitatNetwork;
-                                        threshold::Real=net.binary_threshold,
-                                        adjacency::Union{Nothing,AbstractMatrix{Bool}}=nothing)
+function integral_index_of_connectivity(
+        net::HabitatNetwork;
+        threshold::Real = net.binary_threshold,
+        adjacency::Union{Nothing, AbstractMatrix{Bool}} = nothing
+    )
     n = length(net.areas)
     thr = Float64(threshold)
     (isfinite(thr) && 0.0 <= thr <= 1.0) ||
@@ -391,7 +407,9 @@ function patch_importance_dpc(net::HabitatNetwork)
         dpc[k] = dpc_intra[k] + dpc_flux[k] + dpc_conn[k]
     end
 
-    ranking = sortperm(dpc; rev=true)
-    return PatchImportance(pc, pc_num, copy(net.patch_names), copy(a), dpc, dpc_intra,
-                           dpc_flux, dpc_conn, ranking)
+    ranking = sortperm(dpc; rev = true)
+    return PatchImportance(
+        pc, pc_num, copy(net.patch_names), copy(a), dpc, dpc_intra,
+        dpc_flux, dpc_conn, ranking
+    )
 end

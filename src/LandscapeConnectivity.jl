@@ -40,10 +40,10 @@ Provides:
 module LandscapeConnectivity
 
 using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction,
-                            AbstractSpatialDomain, NoIntervention, apply_action,
-                            draw_weights, no_intervention, outcome, parameter_draws,
-                            simulate, spatial_crs, spatial_extent, spatial_orientation,
-                            spatial_resolution, with_parameters
+    AbstractSpatialDomain, NoIntervention, apply_action,
+    draw_weights, no_intervention, outcome, parameter_draws,
+    simulate, spatial_crs, spatial_extent, spatial_orientation,
+    spatial_resolution, with_parameters
 using ForwardDiff: ForwardDiff
 using Graphs: Graphs
 using LinearAlgebra: Diagonal, Symmetric, cholesky, dot, eigen, issuccess, lu, mul!, norm
@@ -58,14 +58,14 @@ using Tables: Tables
 
 # Exceptions
 export ConnectivityError, ResistanceDomainError, GraphTopologyError, MovementModelError,
-       MissingConnectivityExtensionError
+    MissingConnectivityExtensionError
 
 # Resistance surfaces & least-cost modelling
 export ResistanceSurface, LeastCostPath, LeastCostCorridor
 export n_cells, cell_index, cell_coords, coarsen_resistance, reorient_surface
 export suitability_to_resistance, conductance_graph
 export least_cost_distance, pairwise_least_cost_matrix, least_cost_path,
-       least_cost_corridor
+    least_cost_corridor
 
 # Circuit theory & open resistor networks
 export CurrentMap, OmnidirectionalCurrentMap, OpenResistanceNetwork
@@ -73,7 +73,7 @@ export graph_laplacian, effective_resistance, pairwise_resistance_matrix
 export commute_distance, pairwise_commute_matrix
 export current_density_map, omnidirectional_current_map
 export boundary_nodes, open_network_from_surface, schur_complement_network,
-       glue_resistance_networks
+    glue_resistance_networks
 
 # Habitat availability indices (Saura & Pascual-Hortal 2007; Saura & Rubio 2010)
 export HabitatNetwork, PatchImportance
@@ -83,7 +83,7 @@ export integral_index_of_connectivity, probability_of_connectivity, patch_import
 # Dendritic river connectivity (Cote et al. 2009)
 export RiverNetwork, BarrierPriority
 export dendritic_connectivity_index, barrier_removal_priority, river_connectivity_weights,
-       remove_barriers
+    remove_barriers
 
 # FRAGSTATS pattern metrics (McGarigal et al. 2012)
 export PatchMetricRow, ClassMetricRow, LandscapeMetricsResult
@@ -91,9 +91,9 @@ export label_patches, patch_metrics, class_metrics, landscape_metrics
 
 # Spatially realistic metapopulations (Hanski 1994; Hanski & Ovaskainen 2000)
 export MetapopulationLandscape, MetapopulationCapacity, MetapopulationEquilibrium,
-       IFMSimulation
+    IFMSimulation
 export metapopulation_capacity, patch_removal_capacity, metapopulation_persists,
-       ifm_equilibrium, simulate_ifm
+    ifm_equilibrium, simulate_ifm
 
 # Integrated Step-Selection Functions & movement simulation (Avgar et al. 2016)
 export StepData, ISSFResult, MovementTrajectory
@@ -101,9 +101,9 @@ export fit_issf, rss, log_rss, simulate_movement, sample_available_steps
 
 # Ecosystem adapters & weak-dependency extension stubs
 export BarrierRemovalAction, CorridorRestorationAction, PatchProtectionAction,
-       ConnectivityManagementProblem
+    ConnectivityManagementProblem
 export connectivity_decision_problem, as_connectivity_penalty, resistance_from_sdm,
-       resistance_coarsening_bound
+    resistance_coarsening_bound
 
 include("errors.jl")
 include("resistance.jl")

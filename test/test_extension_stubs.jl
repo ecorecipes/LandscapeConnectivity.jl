@@ -1,9 +1,9 @@
 @testset "weak-dependency extension stubs (unloaded)" begin
     surf = ResistanceSurface([1.0 2.0; 2.0 1.0])
-    river = RiverNetwork([5.0, 5.0], [(2, 1)]; passability_up=[0.2], passability_down=[0.8])
+    river = RiverNetwork([5.0, 5.0], [(2, 1)]; passability_up = [0.2], passability_down = [0.8])
 
     err1 = try
-        connectivity_decision_problem(river, [no_intervention], [(; passability_scale=1.0)])
+        connectivity_decision_problem(river, [no_intervention], [(; passability_scale = 1.0)])
         nothing
     catch e
         e

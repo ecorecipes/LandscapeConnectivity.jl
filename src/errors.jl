@@ -75,7 +75,9 @@ struct MissingConnectivityExtensionError <: ConnectivityError
 end
 
 function Base.showerror(io::IO, e::MissingConnectivityExtensionError)
-    print(io, "MissingConnectivityExtensionError: `", e.fn, "` requires optional package `",
-          e.pkg, "`; run `using ", e.pkg, "` first.")
+    print(
+        io, "MissingConnectivityExtensionError: `", e.fn, "` requires optional package `",
+        e.pkg, "`; run `using ", e.pkg, "` first."
+    )
     return nothing
 end

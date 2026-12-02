@@ -109,8 +109,10 @@ struct LandscapeMetricsResult
     area_unit::Symbol
 end
 
-function _validate_frag_grid(grid::AbstractMatrix, directions::Int, cell_size::Real,
-                             area_unit::Symbol)
+function _validate_frag_grid(
+        grid::AbstractMatrix, directions::Int, cell_size::Real,
+        area_unit::Symbol
+    )
     ny, nx = size(grid)
     (ny >= 1 && nx >= 1) ||
         throw(ResistanceDomainError(:grid, size(grid), "landscape grid must be non-empty"))
@@ -132,8 +134,8 @@ function _normalise_class_grid(grid::AbstractMatrix, nodata)
     @inbounds for j in 1:nx, i in 1:ny
         v = grid[i, j]
         is_na = (v === missing) || (v === nothing) ||
-                (v isa AbstractFloat && isnan(v)) ||
-                (nodata !== nothing && isequal(v, nodata))
+            (v isa AbstractFloat && isnan(v)) ||
+            (nodata !== nothing && isequal(v, nodata))
         if is_na
             valid[i, j] = false
             G[i, j] = 0
@@ -145,8 +147,12 @@ function _normalise_class_grid(grid::AbstractMatrix, nodata)
         end
     end
     n_valid >= 1 ||
-        throw(ResistanceDomainError(:grid, n_valid,
-                                    "landscape grid has zero valid (non-nodata) cells"))
+        throw(
+        ResistanceDomainError(
+            :grid, n_valid,
+            "landscape grid has zero valid (non-nodata) cells"
+        )
+    )
     return G, valid, n_valid
 end
 
@@ -160,16 +166,18 @@ connectivity.
 Returns a named tuple `(; labels, patch_classes, n_patches, valid_mask, n_valid)` where
 `labels` has the same size as `grid` (`0` on `nodata` cells, `1:n_patches` on valid cells).
 """
-function label_patches(grid::AbstractMatrix;
-                       directions::Int=8,
-                       nodata=nothing)
+function label_patches(
+        grid::AbstractMatrix;
+        directions::Int = 8,
+        nodata = nothing
+    )
     ny, nx, _ = _validate_frag_grid(grid, directions, 1.0, :map)
     G, valid, n_valid = _normalise_class_grid(grid, nodata)
     labels = zeros(Int, ny, nx)
     patch_classes = Int[]
     nbrs = directions == 4 ?
-           ((-1, 0), (1, 0), (0, -1), (0, 1)) :
-           ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
+        ((-1, 0), (1, 0), (0, -1), (0, 1)) :
+        ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1))
 
     q_r = Int[]
     q_c = Int[]
@@ -193,7 +201,7 @@ function label_patches(grid::AbstractMatrix;
                 nr = cr + dr
                 nc = cc + dc
                 if 1 <= nr <= ny && 1 <= nc <= nx &&
-                   valid[nr, nc] && labels[nr, nc] == 0 && G[nr, nc] == cls
+                        valid[nr, nc] && labels[nr, nc] == 0 && G[nr, nc] == cls
                     labels[nr, nc] = pid
                     push!(q_r, nr)
                     push!(q_c, nc)
@@ -201,7 +209,7 @@ function label_patches(grid::AbstractMatrix;
             end
         end
     end
-    return (; labels, patch_classes, n_patches=pid, valid_mask=valid, n_valid, classes=G)
+    return (; labels, patch_classes, n_patches = pid, valid_mask = valid, n_valid, classes = G)
 end
 
 # Exact FRAGSTATS minimum perimeter (in cell-sides) for a raster patch of n cells
@@ -263,12 +271,14 @@ every connected patch in `grid`.
   `0.25 * perimeter / sqrt(area_map)`; `shape_method = :raster` uses the discrete
   FRAGSTATS 4 integer minimum-perimeter denominator `perim_sides / min_P(n_cells)`.
 """
-function patch_metrics(grid::AbstractMatrix;
-                       directions::Int=8,
-                       cell_size::Real=1.0,
-                       area_unit::Symbol=:map,
-                       shape_method::Symbol=:continuous,
-                       nodata=nothing)
+function patch_metrics(
+        grid::AbstractMatrix;
+        directions::Int = 8,
+        cell_size::Real = 1.0,
+        area_unit::Symbol = :map,
+        shape_method::Symbol = :continuous,
+        nodata = nothing
+    )
     _, _, cs = _validate_frag_grid(grid, directions, cell_size, area_unit)
     shape_method in (:continuous, :raster) ||
         throw(ArgumentError("shape_method must be :continuous or :raster, got :$shape_method"))
@@ -286,16 +296,18 @@ function patch_metrics(grid::AbstractMatrix;
         perim = ps * cs
         para = perim / a_out
         shape = shape_method === :continuous ? (0.25 * ps / sqrt(Float64(np))) :
-                (ps / _min_raster_perimeter(np))
-        frac = if a_map == 1.0 && abs(0.25 * perim - 1.0) <= 1e-12
+            (ps / _min_raster_perimeter(np))
+        frac = if a_map == 1.0 && abs(0.25 * perim - 1.0) <= 1.0e-12
             1.0
         elseif a_map == 1.0
             NaN
         else
             2.0 * log(0.25 * perim) / log(a_map)
         end
-        rows[p] = PatchMetricRow(p, lp.patch_classes[p], np, a_out, perim, para, shape,
-                                 frac)
+        rows[p] = PatchMetricRow(
+            p, lp.patch_classes[p], np, a_out, perim, para, shape,
+            frac
+        )
     end
     return rows
 end
@@ -313,12 +325,14 @@ sorted by ascending class label.
   internal edges between cells of different classes in `TE` and `ED`; `count_boundary = true`
   includes outer landscape border edges.
 """
-function class_metrics(grid::AbstractMatrix;
-                       directions::Int=8,
-                       cell_size::Real=1.0,
-                       area_unit::Symbol=:map,
-                       count_boundary::Bool=false,
-                       nodata=nothing)
+function class_metrics(
+        grid::AbstractMatrix;
+        directions::Int = 8,
+        cell_size::Real = 1.0,
+        area_unit::Symbol = :map,
+        count_boundary::Bool = false,
+        nodata = nothing
+    )
     ny, nx, cs = _validate_frag_grid(grid, directions, cell_size, area_unit)
     lp = label_patches(grid; directions, nodata)
     ncells, perim_sides = _patch_geometry(lp.labels, lp.n_patches)
@@ -327,7 +341,7 @@ function class_metrics(grid::AbstractMatrix;
     N_tot = lp.n_valid
 
     cls_list = sort!(unique(lp.patch_classes))
-    cls_to_idx = Dict{Int,Int}(c => i for (i, c) in enumerate(cls_list))
+    cls_to_idx = Dict{Int, Int}(c => i for (i, c) in enumerate(cls_list))
     M = length(cls_list)
 
     # Single-count cardinal like-adjacencies g_cc and class boundary edge counts
@@ -416,8 +430,10 @@ function class_metrics(grid::AbstractMatrix;
         division = 1.0 - sum_a2_cells / (Float64(N_tot)^2)
         mesh = (sum_a2_cells * cell_area^2) / total_area
 
-        rows[ci] = ClassMetricRow(cls, ca, pland, np, pd, lpi, te, ed, ai, cohesion,
-                                  division, mesh)
+        rows[ci] = ClassMetricRow(
+            cls, ca, pland, np, pd, lpi, te, ed, ai, cohesion,
+            division, mesh
+        )
     end
     return rows
 end
@@ -436,13 +452,15 @@ Compute FRAGSTATS landscape-level diversity, contagion, edge, and fragmentation 
   `contag_method = :marginal` uses cell-proportion marginals
   `p_{ik} = P_i * (g_{ik} / ∑_b g_{ib})`.
 """
-function landscape_metrics(grid::AbstractMatrix;
-                           directions::Int=8,
-                           cell_size::Real=1.0,
-                           area_unit::Symbol=:map,
-                           count_boundary::Bool=false,
-                           contag_method::Symbol=:adjacency,
-                           nodata=nothing)
+function landscape_metrics(
+        grid::AbstractMatrix;
+        directions::Int = 8,
+        cell_size::Real = 1.0,
+        area_unit::Symbol = :map,
+        count_boundary::Bool = false,
+        contag_method::Symbol = :adjacency,
+        nodata = nothing
+    )
     ny, nx, cs = _validate_frag_grid(grid, directions, cell_size, area_unit)
     contag_method in (:adjacency, :marginal) ||
         throw(ArgumentError("contag_method must be :adjacency or :marginal, got :$contag_method"))
@@ -453,7 +471,7 @@ function landscape_metrics(grid::AbstractMatrix;
     N_tot = lp.n_valid
 
     cls_list = sort!(unique(lp.patch_classes))
-    cls_to_idx = Dict{Int,Int}(c => i for (i, c) in enumerate(cls_list))
+    cls_to_idx = Dict{Int, Int}(c => i for (i, c) in enumerate(cls_list))
     m = length(cls_list)
 
     cls_counts = zeros(Int, m)
@@ -532,7 +550,9 @@ function landscape_metrics(grid::AbstractMatrix;
     division = 1.0 - sum_a2_cells / (Float64(N_tot)^2)
     mesh = (sum_a2_cells * cell_area^2) / total_area
 
-    return LandscapeMetricsResult(m, shdi, sidi, shei, contag, lpi, te, ed, division, mesh,
-                                  total_area, N_tot, lp.n_patches, directions, cs,
-                                  area_unit)
+    return LandscapeMetricsResult(
+        m, shdi, sidi, shei, contag, lpi, te, ed, division, mesh,
+        total_area, N_tot, lp.n_patches, directions, cs,
+        area_unit
+    )
 end

@@ -43,42 +43,50 @@ end
             cs = Float64(c["cell_size"])
             dirs = Int(c["directions"])
             comb = Symbol(c["combine"])
-            surf = ResistanceSurface(R_mat; cell_size=cs)
+            surf = ResistanceSurface(R_mat; cell_size = cs)
 
-            lc_jl = pairwise_least_cost_matrix(surf, focal_rc; directions=dirs,
-                                               combine=comb)
+            lc_jl = pairwise_least_cost_matrix(
+                surf, focal_rc; directions = dirs,
+                combine = comb
+            )
             lc_r = _json_mat(c["least_cost"])
-            @test isapprox(lc_jl, lc_r; rtol=1e-10, atol=1e-10)
+            @test isapprox(lc_jl, lc_r; rtol = 1.0e-10, atol = 1.0e-10)
 
-            cm_jl = pairwise_commute_matrix(surf, focal_rc; directions=dirs, combine=comb)
+            cm_jl = pairwise_commute_matrix(surf, focal_rc; directions = dirs, combine = comb)
             cm_r = _json_mat(c["commute"])
-            @test isapprox(cm_jl, cm_r; rtol=1e-9, atol=1e-9)
+            @test isapprox(cm_jl, cm_r; rtol = 1.0e-9, atol = 1.0e-9)
 
-            W = conductance_graph(surf; directions=dirs, combine=comb)
-            @test isapprox(sum(W), Float64(c["vol_g"]); rtol=1e-10)
+            W = conductance_graph(surf; directions = dirs, combine = comb)
+            @test isapprox(sum(W), Float64(c["vol_g"]); rtol = 1.0e-10)
         end
 
         # Least-cost corridor vs gdistance::accCost
-        surf_h = ResistanceSurface(R_mat; cell_size=1.0)
-        cor_jl = least_cost_corridor(surf_h, (1, 1), (6, 6); directions=8,
-                                     combine=:harmonic)
+        surf_h = ResistanceSurface(R_mat; cell_size = 1.0)
+        cor_jl = least_cost_corridor(
+            surf_h, (1, 1), (6, 6); directions = 8,
+            combine = :harmonic
+        )
         cor_r = _json_mat(gd["corridor_11_66"])
-        @test isapprox(cor_jl.corridor, cor_r; rtol=1e-10, atol=1e-10)
+        @test isapprox(cor_jl.corridor, cor_r; rtol = 1.0e-10, atol = 1.0e-10)
 
         # Circuit current map vs gdistance::passage(theta=0, totalNet="net")
-        cmap_jl = current_density_map(surf_h, (1, 1), (6, 6); directions=8,
-                                      combine=:harmonic)
+        cmap_jl = current_density_map(
+            surf_h, (1, 1), (6, 6); directions = 8,
+            combine = :harmonic
+        )
         pass_r = _json_mat(gd["passage_net_11_66"])
-        @test isapprox(cmap_jl.current, pass_r; rtol=1e-9, atol=1e-9)
+        @test isapprox(cmap_jl.current, pass_r; rtol = 1.0e-9, atol = 1.0e-9)
 
         # Barrier surface (NA -> Inf) least-cost comparison
         R_bar_raw = _json_mat(gd["resistance_barrier"])
         R_bar = [isnan(v) ? Inf : v for v in R_bar_raw]
-        s_bar = ResistanceSurface(R_bar; cell_size=1.0)
-        lc_bar_jl = pairwise_least_cost_matrix(s_bar, focal_rc; directions=8,
-                                               combine=:harmonic)
+        s_bar = ResistanceSurface(R_bar; cell_size = 1.0)
+        lc_bar_jl = pairwise_least_cost_matrix(
+            s_bar, focal_rc; directions = 8,
+            combine = :harmonic
+        )
         lc_bar_r = _json_mat(gd["barrier_least_cost"])
-        @test isapprox(lc_bar_jl, lc_bar_r; rtol=1e-10, atol=1e-10)
+        @test isapprox(lc_bar_jl, lc_bar_r; rtol = 1.0e-10, atol = 1.0e-10)
 
         # --- 1b. igraph weighted shortest paths & max-product probabilities ---
         ig = rref["igraph"]
@@ -87,7 +95,7 @@ end
         net_ig = habitat_network(areas_ig, P_ig)
         pstar_jl = max_product_probabilities(net_ig)
         pstar_r = _json_mat(ig["p_star"])
-        @test isapprox(pstar_jl, pstar_r; atol=1e-12)
+        @test isapprox(pstar_jl, pstar_r; atol = 1.0e-12)
 
         W_irr = _json_mat(ig["irregular_conductance"])
         d_irr_jl = pairwise_least_cost_matrix(W_irr, collect(1:7))
@@ -96,7 +104,7 @@ end
             if isinf(d_irr_r[i, j])
                 @test isinf(d_irr_jl[i, j])
             else
-                @test isapprox(d_irr_jl[i, j], d_irr_r[i, j]; atol=1e-12)
+                @test isapprox(d_irr_jl[i, j], d_irr_r[i, j]; atol = 1.0e-12)
             end
         end
 
@@ -109,75 +117,95 @@ end
             dirs = Int(c["directions"])
 
             # Class metrics
-            cm_jl = class_metrics(grid; directions=dirs, cell_size=cs,
-                                  area_unit=:hectares, count_boundary=false)
+            cm_jl = class_metrics(
+                grid; directions = dirs, cell_size = cs,
+                area_unit = :hectares, count_boundary = false
+            )
             cm_r = c["class_metrics"]
             @test length(cm_jl) == length(cm_r)
             for (row_jl, row_r) in zip(cm_jl, cm_r)
                 @test row_jl.class == Int(row_r["class"])
-                @test isapprox(row_jl.ca, Float64(row_r["ca"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.pland, Float64(row_r["pland"]); rtol=1e-10,
-                               atol=1e-10)
+                @test isapprox(row_jl.ca, Float64(row_r["ca"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(
+                    row_jl.pland, Float64(row_r["pland"]); rtol = 1.0e-10,
+                    atol = 1.0e-10
+                )
                 @test row_jl.np == Int(row_r["np"])
-                @test isapprox(row_jl.pd, Float64(row_r["pd"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.lpi, Float64(row_r["lpi"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.te, Float64(row_r["te"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.ed, Float64(row_r["ed"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.ai, Float64(row_r["ai"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(row_jl.cohesion, Float64(row_r["cohesion"]); rtol=1e-10,
-                               atol=1e-10)
-                @test isapprox(row_jl.division, Float64(row_r["division"]); rtol=1e-10,
-                               atol=1e-10)
-                @test isapprox(row_jl.mesh, Float64(row_r["mesh"]); rtol=1e-10, atol=1e-10)
+                @test isapprox(row_jl.pd, Float64(row_r["pd"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(row_jl.lpi, Float64(row_r["lpi"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(row_jl.te, Float64(row_r["te"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(row_jl.ed, Float64(row_r["ed"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(row_jl.ai, Float64(row_r["ai"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(
+                    row_jl.cohesion, Float64(row_r["cohesion"]); rtol = 1.0e-10,
+                    atol = 1.0e-10
+                )
+                @test isapprox(
+                    row_jl.division, Float64(row_r["division"]); rtol = 1.0e-10,
+                    atol = 1.0e-10
+                )
+                @test isapprox(row_jl.mesh, Float64(row_r["mesh"]); rtol = 1.0e-10, atol = 1.0e-10)
             end
 
             # Patch metrics (order-invariant sort by class, area, perimeter, shape)
-            pm_jl = sort(patch_metrics(grid; directions=dirs, cell_size=cs,
-                                       area_unit=:hectares);
-                         by=r -> (r.class, round(r.area; digits=8),
-                                  round(r.perimeter; digits=8),
-                                  round(r.shape; digits=8)))
+            pm_jl = sort(
+                patch_metrics(
+                    grid; directions = dirs, cell_size = cs,
+                    area_unit = :hectares
+                );
+                by = r -> (
+                    r.class, round(r.area; digits = 8),
+                    round(r.perimeter; digits = 8),
+                    round(r.shape; digits = 8),
+                )
+            )
             pm_r = c["patch_metrics"]
             @test length(pm_jl) == length(pm_r)
             for (rj, rr) in zip(pm_jl, pm_r)
                 @test rj.class == Int(rr["class"])
-                @test isapprox(rj.area, Float64(rr["area"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(rj.perimeter, Float64(rr["perim"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(rj.shape, Float64(rr["shape"]); rtol=1e-10, atol=1e-10)
-                @test isapprox(rj.frac, Float64(rr["frac"]); rtol=1e-10, atol=1e-10)
+                @test isapprox(rj.area, Float64(rr["area"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(rj.perimeter, Float64(rr["perim"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(rj.shape, Float64(rr["shape"]); rtol = 1.0e-10, atol = 1.0e-10)
+                @test isapprox(rj.frac, Float64(rr["frac"]); rtol = 1.0e-10, atol = 1.0e-10)
             end
 
             # Landscape metrics
-            lm_jl = landscape_metrics(grid; directions=dirs, cell_size=cs,
-                                      area_unit=:hectares, count_boundary=false)
+            lm_jl = landscape_metrics(
+                grid; directions = dirs, cell_size = cs,
+                area_unit = :hectares, count_boundary = false
+            )
             lm_r = c["landscape_metrics"]
             @test lm_jl.pr == Int(lm_r["pr"])
-            @test isapprox(lm_jl.shdi, Float64(lm_r["shdi"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.sidi, Float64(lm_r["sidi"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.shei, Float64(lm_r["shei"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.contag, Float64(lm_r["contag"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.lpi, Float64(lm_r["lpi"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.te, Float64(lm_r["te"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.ed, Float64(lm_r["ed"]); rtol=1e-10, atol=1e-10)
-            @test isapprox(lm_jl.division, Float64(lm_r["division"]); rtol=1e-10,
-                           atol=1e-10)
-            @test isapprox(lm_jl.mesh, Float64(lm_r["mesh"]); rtol=1e-10, atol=1e-10)
+            @test isapprox(lm_jl.shdi, Float64(lm_r["shdi"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.sidi, Float64(lm_r["sidi"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.shei, Float64(lm_r["shei"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.contag, Float64(lm_r["contag"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.lpi, Float64(lm_r["lpi"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.te, Float64(lm_r["te"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(lm_jl.ed, Float64(lm_r["ed"]); rtol = 1.0e-10, atol = 1.0e-10)
+            @test isapprox(
+                lm_jl.division, Float64(lm_r["division"]); rtol = 1.0e-10,
+                atol = 1.0e-10
+            )
+            @test isapprox(lm_jl.mesh, Float64(lm_r["mesh"]); rtol = 1.0e-10, atol = 1.0e-10)
         end
 
         # --- 1d. survival::clogit exact conditional logistic iSSF ---
         cl = rref["clogit"]
-        sd = StepData(Int.(cl["stratum_id"]), Bool.(cl["used"]),
-                      _json_mat(cl["covariates"]);
-                      cov_names=Symbol.(cl["cov_names"]))
+        sd = StepData(
+            Int.(cl["stratum_id"]), Bool.(cl["used"]),
+            _json_mat(cl["covariates"]);
+            cov_names = Symbol.(cl["cov_names"])
+        )
         fit_jl = fit_issf(sd)
         @test fit_jl.converged
-        @test isapprox(fit_jl.coef, Float64.(cl["coef"]); rtol=1e-7, atol=1e-7)
-        @test isapprox(fit_jl.se, Float64.(cl["se"]); rtol=1e-7, atol=1e-7)
-        @test isapprox(fit_jl.vcov, _json_mat(cl["vcov"]); rtol=1e-6, atol=1e-6)
-        @test isapprox(fit_jl.null_loglik, Float64(cl["null_loglik"]); atol=1e-10)
-        @test isapprox(fit_jl.loglik, Float64(cl["loglik"]); atol=1e-9)
-        @test isapprox(fit_jl.aic, Float64(cl["aic"]); atol=1e-9)
-        @test isapprox(fit_jl.concordance, Float64(cl["concordance"]); atol=1e-10)
+        @test isapprox(fit_jl.coef, Float64.(cl["coef"]); rtol = 1.0e-7, atol = 1.0e-7)
+        @test isapprox(fit_jl.se, Float64.(cl["se"]); rtol = 1.0e-7, atol = 1.0e-7)
+        @test isapprox(fit_jl.vcov, _json_mat(cl["vcov"]); rtol = 1.0e-6, atol = 1.0e-6)
+        @test isapprox(fit_jl.null_loglik, Float64(cl["null_loglik"]); atol = 1.0e-10)
+        @test isapprox(fit_jl.loglik, Float64(cl["loglik"]); atol = 1.0e-9)
+        @test isapprox(fit_jl.aic, Float64(cl["aic"]); atol = 1.0e-9)
+        @test isapprox(fit_jl.concordance, Float64(cl["concordance"]); atol = 1.0e-10)
     end
 
     # ==========================================================================
@@ -188,88 +216,132 @@ end
 
         # --- 2a. Circuit theory & Kron-reduction gluing ---
         ck = pref["circuit_and_kron"]
-        s_pinch = ResistanceSurface(_json_mat(ck["pinch_resistance"]); cell_size=1.0)
+        s_pinch = ResistanceSurface(_json_mat(ck["pinch_resistance"]); cell_size = 1.0)
         fnodes = Int.(ck["focal_nodes_1based"])
-        @test isapprox(pairwise_resistance_matrix(s_pinch, fnodes; directions=8,
-                                                  combine=:harmonic),
-                       _json_mat(ck["effective_resistance"]); atol=1e-11)
-        @test isapprox(pairwise_commute_matrix(s_pinch, fnodes; directions=8,
-                                               combine=:harmonic),
-                       _json_mat(ck["commute_distance"]); atol=1e-10)
-        cm_p = current_density_map(s_pinch, 3, 23; directions=8, combine=:harmonic)
-        @test isapprox(cm_p.effective_resistance, Float64(ck["r_eff_src_tgt"]); atol=1e-11)
-        @test isapprox(vec(cm_p.current), Float64.(ck["current_map_colmajor"]); atol=1e-11)
-        @test isapprox(vec(cm_p.voltage), Float64.(ck["voltage_map_colmajor"]); atol=1e-11)
+        @test isapprox(
+            pairwise_resistance_matrix(
+                s_pinch, fnodes; directions = 8,
+                combine = :harmonic
+            ),
+            _json_mat(ck["effective_resistance"]); atol = 1.0e-11
+        )
+        @test isapprox(
+            pairwise_commute_matrix(
+                s_pinch, fnodes; directions = 8,
+                combine = :harmonic
+            ),
+            _json_mat(ck["commute_distance"]); atol = 1.0e-10
+        )
+        cm_p = current_density_map(s_pinch, 3, 23; directions = 8, combine = :harmonic)
+        @test isapprox(cm_p.effective_resistance, Float64(ck["r_eff_src_tgt"]); atol = 1.0e-11)
+        @test isapprox(vec(cm_p.current), Float64.(ck["current_map_colmajor"]); atol = 1.0e-11)
+        @test isapprox(vec(cm_p.voltage), Float64.(ck["voltage_map_colmajor"]); atol = 1.0e-11)
 
         # Kron reduction + gluing two 3x3 tiles
-        tA = open_network_from_surface(ResistanceSurface(_json_mat(ck["tile_a"]));
-                                       name=:tileA, directions=4, ports=(:west, :east))
-        tB = open_network_from_surface(ResistanceSurface(_json_mat(ck["tile_b"]));
-                                       name=:tileB, directions=4, ports=(:west, :east))
+        tA = open_network_from_surface(
+            ResistanceSurface(_json_mat(ck["tile_a"]));
+            name = :tileA, directions = 4, ports = (:west, :east)
+        )
+        tB = open_network_from_surface(
+            ResistanceSurface(_json_mat(ck["tile_b"]));
+            name = :tileB, directions = 4, ports = (:west, :east)
+        )
         glued = glue_resistance_networks(tA, tB, :east => :west)
         ext_g = vcat(glued.terminals[:west], glued.terminals[:east])
         R_g = pairwise_resistance_matrix(glued.conductance, ext_g)
-        @test isapprox(R_g, _json_mat(ck["glued_external_resistance"]); atol=1e-11)
-        kg = glue_resistance_networks(schur_complement_network(tA),
-                                      schur_complement_network(tB), :east => :west)
+        @test isapprox(R_g, _json_mat(ck["glued_external_resistance"]); atol = 1.0e-11)
+        kg = glue_resistance_networks(
+            schur_complement_network(tA),
+            schur_complement_network(tB), :east => :west
+        )
         ext_kg = vcat(kg.terminals[:west], kg.terminals[:east])
-        @test isapprox(pairwise_resistance_matrix(kg.conductance, ext_kg),
-                       _json_mat(ck["kron_glued_resistance"]); atol=1e-11)
+        @test isapprox(
+            pairwise_resistance_matrix(kg.conductance, ext_kg),
+            _json_mat(ck["kron_glued_resistance"]); atol = 1.0e-11
+        )
 
         # --- 2b. Saura IIC, PC, dPC_intra, dPC_flux, dPC_connector ---
         sd_ref = pref["saura_dpc"]
-        hnet = habitat_network(Float64.(sd_ref["areas"]),
-                               _json_mat(sd_ref["dispersal_probs"]);
-                               total_landscape_area=Float64(sd_ref["total_landscape_area"]),
-                               binary_threshold=Float64(sd_ref["binary_threshold"]))
-        @test isapprox(integral_index_of_connectivity(hnet), Float64(sd_ref["iic"]);
-                       atol=1e-12)
-        @test isapprox(probability_of_connectivity(hnet), Float64(sd_ref["pc"]);
-                       atol=1e-12)
+        hnet = habitat_network(
+            Float64.(sd_ref["areas"]),
+            _json_mat(sd_ref["dispersal_probs"]);
+            total_landscape_area = Float64(sd_ref["total_landscape_area"]),
+            binary_threshold = Float64(sd_ref["binary_threshold"])
+        )
+        @test isapprox(
+            integral_index_of_connectivity(hnet), Float64(sd_ref["iic"]);
+            atol = 1.0e-12
+        )
+        @test isapprox(
+            probability_of_connectivity(hnet), Float64(sd_ref["pc"]);
+            atol = 1.0e-12
+        )
         imp = patch_importance_dpc(hnet)
-        @test isapprox(imp.dpc, Float64.(sd_ref["dpc"]); atol=1e-10)
-        @test isapprox(imp.dpc_intra, Float64.(sd_ref["dpc_intra"]); atol=1e-10)
-        @test isapprox(imp.dpc_flux, Float64.(sd_ref["dpc_flux"]); atol=1e-10)
-        @test isapprox(imp.dpc_connector, Float64.(sd_ref["dpc_connector"]); atol=1e-10)
+        @test isapprox(imp.dpc, Float64.(sd_ref["dpc"]); atol = 1.0e-10)
+        @test isapprox(imp.dpc_intra, Float64.(sd_ref["dpc_intra"]); atol = 1.0e-10)
+        @test isapprox(imp.dpc_flux, Float64.(sd_ref["dpc_flux"]); atol = 1.0e-10)
+        @test isapprox(imp.dpc_connector, Float64.(sd_ref["dpc_connector"]); atol = 1.0e-10)
 
         # --- 2c. Cote dendritic river DCI_d, DCI_p & optimal barrier removal ---
         cr = pref["cote_rivers"]
-        edges = Tuple{Int,Int}[(Int(e[1]), Int(e[2])) for e in cr["edges_1based"]]
-        riv = RiverNetwork(Float64.(cr["lengths"]), edges;
-                           outlet=Int(cr["outlet_1based"]),
-                           passability_up=Float64.(cr["passability_up"]),
-                           passability_down=Float64.(cr["passability_down"]),
-                           barrier_costs=Float64.(cr["barrier_costs"]))
-        @test isapprox(dendritic_connectivity_index(riv; mode=:diadromous),
-                       Float64(cr["dci_diadromous"]); atol=1e-11)
-        @test isapprox(dendritic_connectivity_index(riv; mode=:potamodromous),
-                       Float64(cr["dci_potamodromous"]); atol=1e-11)
-        bp_d = barrier_removal_priority(riv; mode=:diadromous, budget=Float64(cr["budget"]))
-        bp_p = barrier_removal_priority(riv; mode=:potamodromous)
-        @test isapprox(bp_d.marginal_gain, Float64.(cr["marginal_dci_diadromous"]);
-                       atol=1e-11)
-        @test isapprox(bp_p.marginal_gain, Float64.(cr["marginal_dci_potamodromous"]);
-                       atol=1e-11)
+        edges = Tuple{Int, Int}[(Int(e[1]), Int(e[2])) for e in cr["edges_1based"]]
+        riv = RiverNetwork(
+            Float64.(cr["lengths"]), edges;
+            outlet = Int(cr["outlet_1based"]),
+            passability_up = Float64.(cr["passability_up"]),
+            passability_down = Float64.(cr["passability_down"]),
+            barrier_costs = Float64.(cr["barrier_costs"])
+        )
+        @test isapprox(
+            dendritic_connectivity_index(riv; mode = :diadromous),
+            Float64(cr["dci_diadromous"]); atol = 1.0e-11
+        )
+        @test isapprox(
+            dendritic_connectivity_index(riv; mode = :potamodromous),
+            Float64(cr["dci_potamodromous"]); atol = 1.0e-11
+        )
+        bp_d = barrier_removal_priority(riv; mode = :diadromous, budget = Float64(cr["budget"]))
+        bp_p = barrier_removal_priority(riv; mode = :potamodromous)
+        @test isapprox(
+            bp_d.marginal_gain, Float64.(cr["marginal_dci_diadromous"]);
+            atol = 1.0e-11
+        )
+        @test isapprox(
+            bp_p.marginal_gain, Float64.(cr["marginal_dci_potamodromous"]);
+            atol = 1.0e-11
+        )
         @test bp_d.selected_barriers == Int.(cr["optimal_barriers_1based"])
-        @test isapprox(bp_d.achieved_dci, Float64(cr["optimal_dci_diadromous"]); atol=1e-11)
-        @test isapprox(bp_d.total_cost, Float64(cr["optimal_cost"]); atol=1e-12)
+        @test isapprox(bp_d.achieved_dci, Float64(cr["optimal_dci_diadromous"]); atol = 1.0e-11)
+        @test isapprox(bp_d.total_cost, Float64(cr["optimal_cost"]); atol = 1.0e-12)
 
         # --- 2d. Hanski metapopulation capacity & IFM equilibrium ---
         hm = pref["hanski_metapopulation"]
-        mp = MetapopulationLandscape(Float64.(hm["areas"]), _json_mat(hm["distances"]);
-                                     alpha=Float64(hm["alpha"]))
+        mp = MetapopulationLandscape(
+            Float64.(hm["areas"]), _json_mat(hm["distances"]);
+            alpha = Float64(hm["alpha"])
+        )
         cap = metapopulation_capacity(mp)
-        @test isapprox(cap.lambda_m, Float64(hm["lambda_m"]); atol=1e-11)
-        @test isapprox(cap.eigenvector, Float64.(hm["eigenvector"]); atol=1e-11)
-        @test isapprox(cap.patch_contributions, Float64.(hm["patch_contributions"]);
-                       atol=1e-11)
-        @test isapprox(patch_removal_capacity(mp), Float64.(hm["removal_drops"]);
-                       atol=1e-11)
-        @test isapprox(ifm_equilibrium(mp, Float64(hm["delta_low"])).occupancy,
-                       Float64.(hm["p_star_low"]); atol=1e-10)
-        @test isapprox(ifm_equilibrium(mp, Float64(hm["delta_mid"])).occupancy,
-                       Float64.(hm["p_star_mid"]); atol=1e-10)
-        @test isapprox(ifm_equilibrium(mp, Float64(hm["delta_high"])).occupancy,
-                       Float64.(hm["p_star_high"]); atol=1e-12)
+        @test isapprox(cap.lambda_m, Float64(hm["lambda_m"]); atol = 1.0e-11)
+        @test isapprox(cap.eigenvector, Float64.(hm["eigenvector"]); atol = 1.0e-11)
+        @test isapprox(
+            cap.patch_contributions, Float64.(hm["patch_contributions"]);
+            atol = 1.0e-11
+        )
+        @test isapprox(
+            patch_removal_capacity(mp), Float64.(hm["removal_drops"]);
+            atol = 1.0e-11
+        )
+        @test isapprox(
+            ifm_equilibrium(mp, Float64(hm["delta_low"])).occupancy,
+            Float64.(hm["p_star_low"]); atol = 1.0e-10
+        )
+        @test isapprox(
+            ifm_equilibrium(mp, Float64(hm["delta_mid"])).occupancy,
+            Float64.(hm["p_star_mid"]); atol = 1.0e-10
+        )
+        @test isapprox(
+            ifm_equilibrium(mp, Float64(hm["delta_high"])).occupancy,
+            Float64.(hm["p_star_high"]); atol = 1.0e-12
+        )
     end
 end

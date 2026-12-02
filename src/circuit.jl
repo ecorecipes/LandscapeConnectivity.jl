@@ -30,11 +30,11 @@ function _check_symmetric_conductance(W::AbstractMatrix{<:Real})
         end
     end
     Wc = sparse(I_idx, J_idx, V_val, n, n)
-    if norm(Wc - transpose(Wc), Inf) > 1e-10 * max(1.0, norm(Wc, Inf))
+    if norm(Wc - transpose(Wc), Inf) > 1.0e-10 * max(1.0, norm(Wc, Inf))
         throw(GraphTopologyError("conductance matrix W must be symmetric for circuit-theory solves"))
     end
     # Exact symmetrisation against 1e-16 roundoff
-    return 0.5 .* (Wc .+ SparseMatrixCSC{Float64,Int}(transpose(Wc)))
+    return 0.5 .* (Wc .+ SparseMatrixCSC{Float64, Int}(transpose(Wc)))
 end
 
 """
@@ -46,11 +46,11 @@ are ignored.
 """
 function graph_laplacian(W::AbstractMatrix{<:Real})
     Wc = _check_symmetric_conductance(W)
-    deg = vec(sum(Wc; dims=2))
+    deg = vec(sum(Wc; dims = 2))
     return spdiagm(0 => deg) - Wc
 end
 
-function _positive_components(W::SparseMatrixCSC{Float64,Int})
+function _positive_components(W::SparseMatrixCSC{Float64, Int})
     n = size(W, 1)
     g = Graphs.SimpleGraph(n)
     rv = rowvals(W)
@@ -74,9 +74,9 @@ function _positive_components(W::SparseMatrixCSC{Float64,Int})
 end
 
 # Factorise SPD grounded Laplacian cleanly (Cholesky with LU fallback for extreme contrast)
-function _factor_spd(A::SparseMatrixCSC{Float64,Int})
+function _factor_spd(A::SparseMatrixCSC{Float64, Int})
     S = Symmetric(A)
-    F = cholesky(S; check=false)
+    F = cholesky(S; check = false)
     return issuccess(F) ? F : lu(A)
 end
 
@@ -119,8 +119,10 @@ function effective_resistance(W::AbstractMatrix{<:Real}, src::Integer, dst::Inte
     return max(0.0, Float64(v[pos_s]))
 end
 
-function effective_resistance(surf::ResistanceSurface, src, dst;
-                              directions::Int=8, combine::Symbol=:harmonic)
+function effective_resistance(
+        surf::ResistanceSurface, src, dst;
+        directions::Int = 8, combine::Symbol = :harmonic
+    )
     s = _resolve_cell(surf, src)
     t = _resolve_cell(surf, dst)
     if !isfinite(surf.resistance[s]) || !isfinite(surf.resistance[t])
@@ -141,8 +143,10 @@ Compute the exact `K × K` symmetric matrix of pairwise effective resistances am
 using a single sparse Cholesky factorisation per connected component. Disconnected node
 pairs receive `Inf`.
 """
-function pairwise_resistance_matrix(W::AbstractMatrix{<:Real},
-                                    nodes::AbstractVector{<:Integer})
+function pairwise_resistance_matrix(
+        W::AbstractMatrix{<:Real},
+        nodes::AbstractVector{<:Integer}
+    )
     Wc = _check_symmetric_conductance(W)
     n = size(Wc, 1)
     k = length(nodes)
@@ -162,7 +166,7 @@ function pairwise_resistance_matrix(W::AbstractMatrix{<:Real},
     L = graph_laplacian(Wc)
 
     # Group focal indices by connected component
-    by_comp = Dict{Int,Vector{Int}}()
+    by_comp = Dict{Int, Vector{Int}}()
     for i in 1:k
         cid = comp_id[idx[i]]
         push!(get!(by_comp, cid, Int[]), i)
@@ -180,7 +184,7 @@ function pairwise_resistance_matrix(W::AbstractMatrix{<:Real},
         c_nodes = comps[cid]
         ground = unique_nodes[end]
         keep = Int[u for u in c_nodes if u != ground]
-        pos_in_keep = Dict{Int,Int}(u => i for (i, u) in enumerate(keep))
+        pos_in_keep = Dict{Int, Int}(u => i for (i, u) in enumerate(keep))
         L_g = L[keep, keep]
         F = _factor_spd(L_g)
 
@@ -198,7 +202,7 @@ function pairwise_resistance_matrix(W::AbstractMatrix{<:Real},
             end
         end
         # Fill pairwise resistance via exact Green's identity: R(a, b) = G_aa + G_bb - 2 G_ab
-        node_to_local = Dict{Int,Int}(u => i for (i, u) in enumerate(unique_nodes))
+        node_to_local = Dict{Int, Int}(u => i for (i, u) in enumerate(unique_nodes))
         for a_pos in focal_positions, b_pos in focal_positions
             la = node_to_local[idx[a_pos]]
             lb = node_to_local[idx[b_pos]]
@@ -219,8 +223,10 @@ function pairwise_resistance_matrix(W::AbstractMatrix{<:Real},
     return Rmat
 end
 
-function pairwise_resistance_matrix(surf::ResistanceSurface, nodes::AbstractVector;
-                                    directions::Int=8, combine::Symbol=:harmonic)
+function pairwise_resistance_matrix(
+        surf::ResistanceSurface, nodes::AbstractVector;
+        directions::Int = 8, combine::Symbol = :harmonic
+    )
     k = length(nodes)
     k >= 1 || throw(ArgumentError("nodes must be non-empty"))
     idx = Int[_resolve_cell(surf, u) for u in nodes]
@@ -244,8 +250,10 @@ function commute_distance(W::AbstractMatrix{<:Real}, src::Integer, dst::Integer)
     return r == 0.0 ? 0.0 : (isinf(r) ? Inf : vol * r)
 end
 
-function commute_distance(surf::ResistanceSurface, src, dst;
-                          directions::Int=8, combine::Symbol=:harmonic)
+function commute_distance(
+        surf::ResistanceSurface, src, dst;
+        directions::Int = 8, combine::Symbol = :harmonic
+    )
     s = _resolve_cell(surf, src)
     t = _resolve_cell(surf, dst)
     W = conductance_graph(surf; directions, combine)
@@ -261,8 +269,10 @@ end
 Compute the exact `K × K` matrix of pairwise commute-time distances
 `C[i, j] = vol(G) * R_eff(nodes[i], nodes[j])`.
 """
-function pairwise_commute_matrix(W::AbstractMatrix{<:Real},
-                                 nodes::AbstractVector{<:Integer})
+function pairwise_commute_matrix(
+        W::AbstractMatrix{<:Real},
+        nodes::AbstractVector{<:Integer}
+    )
     Wc = _check_symmetric_conductance(W)
     vol = sum(Wc)
     R = pairwise_resistance_matrix(Wc, nodes)
@@ -274,8 +284,10 @@ function pairwise_commute_matrix(W::AbstractMatrix{<:Real},
     return C
 end
 
-function pairwise_commute_matrix(surf::ResistanceSurface, nodes::AbstractVector;
-                                 directions::Int=8, combine::Symbol=:harmonic)
+function pairwise_commute_matrix(
+        surf::ResistanceSurface, nodes::AbstractVector;
+        directions::Int = 8, combine::Symbol = :harmonic
+    )
     idx = Int[_resolve_cell(surf, u) for u in nodes]
     W = conductance_graph(surf; directions, combine)
     return pairwise_commute_matrix(W, idx)
@@ -322,12 +334,12 @@ Fields:
 """
 struct OmnidirectionalCurrentMap
     current::Matrix{Float64}
-    directional_maps::Dict{Symbol,Matrix{Float64}}
-    effective_resistances::Dict{Symbol,Float64}
+    directional_maps::Dict{Symbol, Matrix{Float64}}
+    effective_resistances::Dict{Symbol, Float64}
 end
 
 function _resolve_node_set(surf::ResistanceSurface, spec)
-    if spec isa Integer || spec isa Tuple{Integer,Integer} || spec isa CartesianIndex{2}
+    if spec isa Integer || spec isa Tuple{Integer, Integer} || spec isa CartesianIndex{2}
         return Int[_resolve_cell(surf, spec)]
     elseif spec isa AbstractVector
         isempty(spec) &&
@@ -338,9 +350,11 @@ function _resolve_node_set(surf::ResistanceSurface, spec)
     end
 end
 
-function _solve_circuit_current(W::SparseMatrixCSC{Float64,Int},
-                                sources::Vector{Int},
-                                targets::Vector{Int})
+function _solve_circuit_current(
+        W::SparseMatrixCSC{Float64, Int},
+        sources::Vector{Int},
+        targets::Vector{Int}
+    )
     n = size(W, 1)
     S_set = Set{Int}(sources)
     T_set = Set{Int}(targets)
@@ -448,15 +462,19 @@ injected across `sources` (equipotential source electrode) and extracted at `tar
 (grounded electrode), returning exact node voltages, branch-derived current density, and
 effective resistance.
 """
-function current_density_map(surf::ResistanceSurface, sources, targets;
-                             directions::Int=8, combine::Symbol=:harmonic)
+function current_density_map(
+        surf::ResistanceSurface, sources, targets;
+        directions::Int = 8, combine::Symbol = :harmonic
+    )
     src_vec = _resolve_node_set(surf, sources)
     tgt_vec = _resolve_node_set(surf, targets)
     W = conductance_graph(surf; directions, combine)
     curr_vec, volt_vec, r_eff = _solve_circuit_current(W, src_vec, tgt_vec)
     ny, nx = size(surf.resistance)
-    return CurrentMap(reshape(curr_vec, ny, nx), reshape(volt_vec, ny, nx), r_eff,
-                      src_vec, tgt_vec)
+    return CurrentMap(
+        reshape(curr_vec, ny, nx), reshape(volt_vec, ny, nx), r_eff,
+        src_vec, tgt_vec
+    )
 end
 
 """
@@ -473,16 +491,22 @@ locations.
 - `boundary_pairs = :cardinal_diagonal`: adds corner-to-corner `:nw_se` and `:ne_sw`
   solves.
 """
-function omnidirectional_current_map(surf::ResistanceSurface;
-                                     directions::Int=8,
-                                     combine::Symbol=:harmonic,
-                                     boundary_pairs::Symbol=:cardinal)
+function omnidirectional_current_map(
+        surf::ResistanceSurface;
+        directions::Int = 8,
+        combine::Symbol = :harmonic,
+        boundary_pairs::Symbol = :cardinal
+    )
     boundary_pairs in (:cardinal, :cardinal_diagonal) ||
         throw(ArgumentError("boundary_pairs must be :cardinal or :cardinal_diagonal, got :$boundary_pairs"))
     ny, nx = size(surf.resistance)
     (ny >= 2 && nx >= 2) ||
-        throw(ResistanceDomainError(:resistance, (ny, nx),
-                                    "omnidirectional_current_map requires at least a 2 x 2 surface"))
+        throw(
+        ResistanceDomainError(
+            :resistance, (ny, nx),
+            "omnidirectional_current_map requires at least a 2 x 2 surface"
+        )
+    )
     W = conductance_graph(surf; directions, combine)
     R = surf.resistance
 
@@ -491,29 +515,55 @@ function omnidirectional_current_map(surf::ResistanceSurface;
     west = Int[cell_index(surf, r, 1) for r in 1:ny if isfinite(R[r, 1])]
     east = Int[cell_index(surf, r, nx) for r in 1:ny if isfinite(R[r, nx])]
 
-    specs = Pair{Symbol,Tuple{Vector{Int},Vector{Int}}}[:north_south => (north, south),
-                                                        :west_east => (west, east)]
+    specs = Pair{Symbol, Tuple{Vector{Int}, Vector{Int}}}[
+        :north_south => (north, south),
+        :west_east => (west, east),
+    ]
     if boundary_pairs === :cardinal_diagonal
         q_r = max(1, div(ny, 3))
         q_c = max(1, div(nx, 3))
-        nw = unique(vcat(Int[cell_index(surf, 1, c) for c in 1:q_c if isfinite(R[1, c])],
-                         Int[cell_index(surf, r, 1) for r in 1:q_r if isfinite(R[r, 1])]))
-        se = unique(vcat(Int[cell_index(surf, ny, c)
-                             for c in (nx - q_c + 1):nx if isfinite(R[ny, c])],
-                         Int[cell_index(surf, r, nx)
-                             for r in (ny - q_r + 1):ny if isfinite(R[r, nx])]))
-        ne = unique(vcat(Int[cell_index(surf, 1, c)
-                             for c in (nx - q_c + 1):nx if isfinite(R[1, c])],
-                         Int[cell_index(surf, r, nx) for r in 1:q_r if isfinite(R[r, nx])]))
-        sw = unique(vcat(Int[cell_index(surf, ny, c) for c in 1:q_c if isfinite(R[ny, c])],
-                         Int[cell_index(surf, r, 1)
-                             for r in (ny - q_r + 1):ny if isfinite(R[r, 1])]))
+        nw = unique(
+            vcat(
+                Int[cell_index(surf, 1, c) for c in 1:q_c if isfinite(R[1, c])],
+                Int[cell_index(surf, r, 1) for r in 1:q_r if isfinite(R[r, 1])]
+            )
+        )
+        se = unique(
+            vcat(
+                Int[
+                    cell_index(surf, ny, c)
+                        for c in (nx - q_c + 1):nx if isfinite(R[ny, c])
+                ],
+                Int[
+                    cell_index(surf, r, nx)
+                        for r in (ny - q_r + 1):ny if isfinite(R[r, nx])
+                ]
+            )
+        )
+        ne = unique(
+            vcat(
+                Int[
+                    cell_index(surf, 1, c)
+                        for c in (nx - q_c + 1):nx if isfinite(R[1, c])
+                ],
+                Int[cell_index(surf, r, nx) for r in 1:q_r if isfinite(R[r, nx])]
+            )
+        )
+        sw = unique(
+            vcat(
+                Int[cell_index(surf, ny, c) for c in 1:q_c if isfinite(R[ny, c])],
+                Int[
+                    cell_index(surf, r, 1)
+                        for r in (ny - q_r + 1):ny if isfinite(R[r, 1])
+                ]
+            )
+        )
         push!(specs, :nw_se => (nw, se))
         push!(specs, :ne_sw => (ne, sw))
     end
 
-    dir_maps = Dict{Symbol,Matrix{Float64}}()
-    dir_res = Dict{Symbol,Float64}()
+    dir_maps = Dict{Symbol, Matrix{Float64}}()
+    dir_res = Dict{Symbol, Float64}()
     acc = zeros(Float64, ny, nx)
     n_valid = 0
     for (lbl, (s_nodes, t_nodes)) in specs
@@ -560,13 +610,15 @@ across all external boundary terminals.
 struct OpenResistanceNetwork
     name::Symbol
     node_names::Vector{Symbol}
-    conductance::SparseMatrixCSC{Float64,Int}
-    terminals::Dict{Symbol,Vector{Int}}
+    conductance::SparseMatrixCSC{Float64, Int}
+    terminals::Dict{Symbol, Vector{Int}}
 
-    function OpenResistanceNetwork(name::Union{Symbol,AbstractString},
-                                   conductance::AbstractMatrix{<:Real};
-                                   node_names::Union{Nothing,AbstractVector}=nothing,
-                                   terminals::AbstractDict=Dict{Symbol,Vector{Int}}())
+    function OpenResistanceNetwork(
+            name::Union{Symbol, AbstractString},
+            conductance::AbstractMatrix{<:Real};
+            node_names::Union{Nothing, AbstractVector} = nothing,
+            terminals::AbstractDict = Dict{Symbol, Vector{Int}}()
+        )
         Wc = _check_symmetric_conductance(conductance)
         N = size(Wc, 1)
         nnames = if node_names === nothing
@@ -578,8 +630,8 @@ struct OpenResistanceNetwork
             allunique(out) || throw(GraphTopologyError("node_names must be distinct"))
             out
         end
-        name_to_idx = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(nnames))
-        tdict = Dict{Symbol,Vector{Int}}()
+        name_to_idx = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(nnames))
+        tdict = Dict{Symbol, Vector{Int}}()
         for (k, v) in pairs(terminals)
             ksym = Symbol(k)
             idxs = Int[]
@@ -634,18 +686,20 @@ The `:north` and `:south` border ports respect `surf.orientation`: `:north` is r
 `surf.orientation === :north_up` and row `ny` when `surf.orientation` is `:south_up` or
 `nothing` (and `:south` is the opposite border row).
 """
-function open_network_from_surface(surf::ResistanceSurface;
-                                   name::Union{Symbol,AbstractString}=:surface,
-                                   directions::Int=8,
-                                   combine::Symbol=:harmonic,
-                                   ports=(:west, :east))
+function open_network_from_surface(
+        surf::ResistanceSurface;
+        name::Union{Symbol, AbstractString} = :surface,
+        directions::Int = 8,
+        combine::Symbol = :harmonic,
+        ports = (:west, :east)
+    )
     ny, nx = size(surf.resistance)
     W = conductance_graph(surf; directions, combine)
     prefix = String(name)
     nnames = Symbol[Symbol(prefix, :_, r, :_, c) for c in 1:nx for r in 1:ny]
     north_row = surf.orientation === :north_up ? 1 : ny
     south_row = surf.orientation === :north_up ? ny : 1
-    tdict = Dict{Symbol,Vector{Int}}()
+    tdict = Dict{Symbol, Vector{Int}}()
     for p in ports
         psym = Symbol(p)
         if psym === :west
@@ -660,7 +714,7 @@ function open_network_from_surface(surf::ResistanceSurface;
             throw(ArgumentError("unknown border port :$psym; expected :west, :east, :north, or :south"))
         end
     end
-    return OpenResistanceNetwork(Symbol(name), W; node_names=nnames, terminals=tdict)
+    return OpenResistanceNetwork(Symbol(name), W; node_names = nnames, terminals = tdict)
 end
 
 """
@@ -680,10 +734,14 @@ L_{\\mathrm{red}} = L_{BB} - L_{BI} L_{II}^{-1} L_{IB}.
 Interior connected components with no edge to `B` carry zero boundary current and are
 dropped cleanly without singularity.
 """
-function schur_complement_network(net::OpenResistanceNetwork;
-                                  keep_nodes::AbstractVector{<:Integer}=boundary_nodes(net),
-                                  name::Union{Symbol,AbstractString}=Symbol(net.name,
-                                                                            :_kron))
+function schur_complement_network(
+        net::OpenResistanceNetwork;
+        keep_nodes::AbstractVector{<:Integer} = boundary_nodes(net),
+        name::Union{Symbol, AbstractString} = Symbol(
+            net.name,
+            :_kron
+        )
+    )
     N = length(net.node_names)
     B = unique(Int[Int(u) for u in keep_nodes])
     isempty(B) &&
@@ -718,7 +776,7 @@ function schur_complement_network(net::OpenResistanceNetwork;
     V_val = Float64[]
     for j in 1:k, i in (j + 1):k
         w = -0.5 * (L_red[i, j] + L_red[j, i])
-        if w > 1e-13
+        if w > 1.0e-13
             push!(I_idx, i)
             push!(J_idx, j)
             push!(V_val, w)
@@ -728,15 +786,17 @@ function schur_complement_network(net::OpenResistanceNetwork;
         end
     end
     W_red = sparse(I_idx, J_idx, V_val, k, k)
-    old_to_new = Dict{Int,Int}(u => i for (i, u) in enumerate(B))
+    old_to_new = Dict{Int, Int}(u => i for (i, u) in enumerate(B))
     new_names = Symbol[net.node_names[u] for u in B]
-    new_terms = Dict{Symbol,Vector{Int}}()
+    new_terms = Dict{Symbol, Vector{Int}}()
     for (p, nodes) in net.terminals
         mapped = Int[old_to_new[u] for u in nodes if haskey(old_to_new, u)]
         isempty(mapped) || (new_terms[p] = mapped)
     end
-    return OpenResistanceNetwork(Symbol(name), W_red; node_names=new_names,
-                                 terminals=new_terms)
+    return OpenResistanceNetwork(
+        Symbol(name), W_red; node_names = new_names,
+        terminals = new_terms
+    )
 end
 
 function _resolve_net_node(net::OpenResistanceNetwork, item)
@@ -772,19 +832,23 @@ and `P2` are the vertex-incidence maps onto the merged vertex set).
 
 Passing `pairings = []` forms the disjoint union of the two networks.
 """
-function glue_resistance_networks(net1::OpenResistanceNetwork,
-                                  net2::OpenResistanceNetwork,
-                                  pairings;
-                                  name::Union{Symbol,AbstractString}=Symbol(net1.name, :_,
-                                                                            net2.name),
-                                  keep_shared_ports::Bool=false)
+function glue_resistance_networks(
+        net1::OpenResistanceNetwork,
+        net2::OpenResistanceNetwork,
+        pairings;
+        name::Union{Symbol, AbstractString} = Symbol(
+            net1.name, :_,
+            net2.name
+        ),
+        keep_shared_ports::Bool = false
+    )
     N1 = length(net1.node_names)
     N2 = length(net2.node_names)
     internalised_ports1 = Set{Symbol}()
     internalised_ports2 = Set{Symbol}()
 
-    idx_pairs = Tuple{Int,Int}[]
-    if pairings isa Pair{Symbol,Symbol}
+    idx_pairs = Tuple{Int, Int}[]
+    if pairings isa Pair{Symbol, Symbol}
         p1, p2 = first(pairings), last(pairings)
         haskey(net1.terminals, p1) ||
             throw(GraphTopologyError("port :$p1 not found in network :$(net1.name)"))
@@ -833,7 +897,7 @@ function glue_resistance_networks(net1::OpenResistanceNetwork,
     end
 
     # Assign contiguous indices 1:N_new ordered by smallest representative
-    root_to_new = Dict{Int,Int}()
+    root_to_new = Dict{Int, Int}()
     map1 = Vector{Int}(undef, N1)
     map2 = Vector{Int}(undef, N2)
     new_names = Symbol[]
@@ -853,6 +917,7 @@ function glue_resistance_networks(net1::OpenResistanceNetwork,
             end
             k += 1
         end
+        return
     end
 
     for i in 1:N1
@@ -904,7 +969,7 @@ function glue_resistance_networks(net1::OpenResistanceNetwork,
     W_new = sparse(I_idx, J_idx, V_val, N_new, N_new)
 
     # Merge remaining external terminal ports
-    new_terms = Dict{Symbol,Vector{Int}}()
+    new_terms = Dict{Symbol, Vector{Int}}()
     for (p, nodes) in net1.terminals
         (!keep_shared_ports && p in internalised_ports1) && continue
         mapped = unique(Int[map1[u] for u in nodes])
@@ -919,6 +984,8 @@ function glue_resistance_networks(net1::OpenResistanceNetwork,
             new_terms[p] = mapped
         end
     end
-    return OpenResistanceNetwork(Symbol(name), W_new; node_names=new_names,
-                                 terminals=new_terms)
+    return OpenResistanceNetwork(
+        Symbol(name), W_new; node_names = new_names,
+        terminals = new_terms
+    )
 end

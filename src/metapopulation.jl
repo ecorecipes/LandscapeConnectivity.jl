@@ -33,14 +33,16 @@ struct MetapopulationLandscape
     patch_names::Vector{Symbol}
     matrix::Matrix{Float64}
 
-    function MetapopulationLandscape(areas::AbstractVector{<:Real},
-                                     distances::AbstractMatrix{<:Real};
-                                     alpha::Real,
-                                     exponent::Real=1.0,
-                                     zeta_em::Real=exponent,
-                                     zeta_im::Real=exponent,
-                                     self_colonization::Bool=false,
-                                     patch_names::Union{Nothing,AbstractVector}=nothing)
+    function MetapopulationLandscape(
+            areas::AbstractVector{<:Real},
+            distances::AbstractMatrix{<:Real};
+            alpha::Real,
+            exponent::Real = 1.0,
+            zeta_em::Real = exponent,
+            zeta_im::Real = exponent,
+            self_colonization::Bool = false,
+            patch_names::Union{Nothing, AbstractVector} = nothing
+        )
         n = length(areas)
         n >= 1 ||
             throw(GraphTopologyError("MetapopulationLandscape requires at least one patch"))
@@ -130,7 +132,7 @@ function _dominant_perron(M::Matrix{Float64})
         v = fill(1.0 / sqrt(Float64(n)), n)
         return 0.0, v, copy(v)
     end
-    is_sym = norm(M - transpose(M), Inf) <= 1e-11 * max(1.0, norm(M, Inf))
+    is_sym = norm(M - transpose(M), Inf) <= 1.0e-11 * max(1.0, norm(M, Inf))
     if is_sym
         Ms = 0.5 .* (M .+ transpose(M))
         F = eigen(Symmetric(Ms))
@@ -141,7 +143,7 @@ function _dominant_perron(M::Matrix{Float64})
             v .= .-v
         end
         @inbounds for i in eachindex(v)
-            abs(v[i]) < 1e-13 && (v[i] = 0.0)
+            abs(v[i]) < 1.0e-13 && (v[i] = 0.0)
             v[i] < 0.0 && (v[i] = abs(v[i]))
         end
         nv = norm(v)
@@ -157,7 +159,7 @@ function _dominant_perron(M::Matrix{Float64})
             v .= .-v
         end
         @inbounds for i in eachindex(v)
-            abs(v[i]) < 1e-13 && (v[i] = 0.0)
+            abs(v[i]) < 1.0e-13 && (v[i] = 0.0)
             v[i] < 0.0 && (v[i] = abs(v[i]))
         end
         nv = norm(v)
@@ -170,7 +172,7 @@ function _dominant_perron(M::Matrix{Float64})
             u .= .-u
         end
         @inbounds for i in eachindex(u)
-            abs(u[i]) < 1e-13 && (u[i] = 0.0)
+            abs(u[i]) < 1.0e-13 && (u[i] = 0.0)
             u[i] < 0.0 && (u[i] = abs(u[i]))
         end
         nu = norm(u)
@@ -189,12 +191,12 @@ contributions `V_i = λ_M v_i^2` (Hanski & Ovaskainen 2000, *Nature* 404:755–7
 function metapopulation_capacity(mp::MetapopulationLandscape)
     lam, v, u = _dominant_perron(mp.matrix)
     uv = dot(u, v)
-    V = if uv > 1e-15
+    V = if uv > 1.0e-15
         Float64[lam * u[i] * v[i] / uv for i in eachindex(v)]
     else
         Float64[lam * v[i]^2 for i in eachindex(v)]
     end
-    ranking = sortperm(V; rev=true)
+    ranking = sortperm(V; rev = true)
     return MetapopulationCapacity(lam, v, u, V, copy(mp.patch_names), ranking)
 end
 
@@ -289,8 +291,10 @@ Returns `p^* = 0` immediately when `λ_M ≤ δ`, and computes the unique maxima
 fixed point via monotone fixed-point iteration with safeguarded Newton polishing when
 `λ_M > δ`.
 """
-function ifm_equilibrium(mp::MetapopulationLandscape, delta::Real;
-                         tol::Real=1e-12, maxiter::Int=50_000)
+function ifm_equilibrium(
+        mp::MetapopulationLandscape, delta::Real;
+        tol::Real = 1.0e-12, maxiter::Int = 50_000
+    )
     d = Float64(delta)
     (isfinite(d) && d >= 0.0) ||
         throw(ArgumentError("delta must be finite and nonnegative, got $delta"))
@@ -312,8 +316,10 @@ function ifm_equilibrium(mp::MetapopulationLandscape, delta::Real;
         p_one = Float64[sum(view(M, i, :)) > 0.0 ? 1.0 : 0.0 for i in 1:n]
         res0 = _ifm_fixed_point_residual(M, p_one, 0.0)
         w_occ = dot(mp.areas, p_one) / sum(mp.areas)
-        return MetapopulationEquilibrium(p_one, w_occ, mean(p_one), true, lam, d, res0, 1,
-                                         res0 <= tf)
+        return MetapopulationEquilibrium(
+            p_one, w_occ, mean(p_one), true, lam, d, res0, 1,
+            res0 <= tf
+        )
     end
 
     # Monotone Picard from p = 1 converges monotonically from above to the exact maximal
@@ -339,7 +345,7 @@ function ifm_equilibrium(mp::MetapopulationLandscape, delta::Real;
         res <= tf && break
 
         # Safeguarded Newton polish on positive support every 25 iterations once near solution
-        if it >= 25 && it % 25 == 0 && res < 1e-2
+        if it >= 25 && it % 25 == 0 && res < 1.0e-2
             mul!(mp_vec, M, p)
             F_vec = Vector{Float64}(undef, n)
             J = Matrix{Float64}(undef, n, n)
@@ -351,14 +357,14 @@ function ifm_equilibrium(mp::MetapopulationLandscape, delta::Real;
                     J[i, j] = (i == j ? 1.0 : 0.0) - coef * M[i, j]
                 end
             end
-            F_lu = lu(J; check=false)
+            F_lu = lu(J; check = false)
             if issuccess(F_lu)
                 step = F_lu \ F_vec
                 cand = p .- step
-                if all(x -> -1e-14 <= x <= 1.0 + 1e-14, cand)
+                if all(x -> -1.0e-14 <= x <= 1.0 + 1.0e-14, cand)
                     cand_clamped = clamp.(cand, 0.0, 1.0)
                     res_cand = _ifm_fixed_point_residual(M, cand_clamped, d)
-                    if res_cand < res && sum(cand_clamped) > 1e-12
+                    if res_cand < res && sum(cand_clamped) > 1.0e-12
                         p .= cand_clamped
                         res = res_cand
                         res <= tf && break
@@ -373,8 +379,10 @@ function ifm_equilibrium(mp::MetapopulationLandscape, delta::Real;
     conv ||
         @warn "ifm_equilibrium did not reach tolerance $tf within $maxiter iterations (residual=$final_res)"
     w_occ = dot(mp.areas, p) / sum(mp.areas)
-    return MetapopulationEquilibrium(p, w_occ, mean(p), true, lam, d, final_res, iters,
-                                     conv)
+    return MetapopulationEquilibrium(
+        p, w_occ, mean(p), true, lam, d, final_res, iters,
+        conv
+    )
 end
 
 """
@@ -415,11 +423,13 @@ At each step `t`:
 - Extinction probability of an occupied patch is `P_ext,i = 1 - exp(-e / A_i^{ζ_im})`,
   optionally multiplied by `(1 - P_col,i)` when `rescue = true`.
 """
-function simulate_ifm(mp::MetapopulationLandscape, c::Real, e::Real;
-                      steps::Integer=100,
-                      initial::Union{Nothing,AbstractVector{Bool}}=nothing,
-                      rescue::Bool=false,
-                      rng::AbstractRNG=Xoshiro(1))
+function simulate_ifm(
+        mp::MetapopulationLandscape, c::Real, e::Real;
+        steps::Integer = 100,
+        initial::Union{Nothing, AbstractVector{Bool}} = nothing,
+        rescue::Bool = false,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     cf = Float64(c)
     ef = Float64(e)
     (isfinite(cf) && cf >= 0.0) ||
@@ -459,7 +469,7 @@ function simulate_ifm(mp::MetapopulationLandscape, c::Real, e::Real;
     nxt = BitVector(undef, n)
     hist[1, :] .= cur
     frac_occ[1] = count(cur) / n
-    area_occ[1] = sum(mp.areas[i] for i in 1:n if cur[i]; init=0.0) / total_area
+    area_occ[1] = sum(mp.areas[i] for i in 1:n if cur[i]; init = 0.0) / total_area
 
     for t in 1:T
         @inbounds for i in 1:n
@@ -479,7 +489,7 @@ function simulate_ifm(mp::MetapopulationLandscape, c::Real, e::Real;
         cur .= nxt
         hist[t + 1, :] .= cur
         frac_occ[t + 1] = count(cur) / n
-        area_occ[t + 1] = sum(mp.areas[i] for i in 1:n if cur[i]; init=0.0) / total_area
+        area_occ[t + 1] = sum(mp.areas[i] for i in 1:n if cur[i]; init = 0.0) / total_area
     end
 
     return IFMSimulation(hist, frac_occ, area_occ, count(cur) == 0, cf, ef)

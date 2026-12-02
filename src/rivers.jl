@@ -25,21 +25,23 @@ Fields:
 struct RiverNetwork
     reach_names::Vector{Symbol}
     lengths::Vector{Float64}
-    edges::Vector{Tuple{Int,Int}}
+    edges::Vector{Tuple{Int, Int}}
     outlet::Int
     passability_up::Vector{Float64}
     passability_down::Vector{Float64}
     barrier_names::Vector{Symbol}
     barrier_costs::Vector{Float64}
 
-    function RiverNetwork(lengths::AbstractVector{<:Real},
-                          edges::AbstractVector;
-                          reach_names::Union{Nothing,AbstractVector}=nothing,
-                          outlet::Union{Nothing,Integer,Symbol,AbstractString}=nothing,
-                          passability_up::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                          passability_down::Union{Nothing,AbstractVector{<:Real}}=nothing,
-                          barrier_names::Union{Nothing,AbstractVector}=nothing,
-                          barrier_costs::Union{Nothing,AbstractVector{<:Real}}=nothing)
+    function RiverNetwork(
+            lengths::AbstractVector{<:Real},
+            edges::AbstractVector;
+            reach_names::Union{Nothing, AbstractVector} = nothing,
+            outlet::Union{Nothing, Integer, Symbol, AbstractString} = nothing,
+            passability_up::Union{Nothing, AbstractVector{<:Real}} = nothing,
+            passability_down::Union{Nothing, AbstractVector{<:Real}} = nothing,
+            barrier_names::Union{Nothing, AbstractVector} = nothing,
+            barrier_costs::Union{Nothing, AbstractVector{<:Real}} = nothing
+        )
         N = length(lengths)
         N >= 1 || throw(GraphTopologyError("RiverNetwork requires at least one reach"))
         lens = Vector{Float64}(undef, N)
@@ -59,10 +61,10 @@ struct RiverNetwork
             allunique(out) || throw(GraphTopologyError("reach_names must be distinct"))
             out
         end
-        rname_to_idx = Dict{Symbol,Int}(nm => i for (i, nm) in enumerate(rnames))
+        rname_to_idx = Dict{Symbol, Int}(nm => i for (i, nm) in enumerate(rnames))
 
         E = length(edges)
-        edge_vec = Vector{Tuple{Int,Int}}(undef, E)
+        edge_vec = Vector{Tuple{Int, Int}}(undef, E)
         g = Graphs.SimpleDiGraph(N)
         for (k, e) in enumerate(edges)
             u_raw, d_raw = e[1], e[2]
@@ -178,9 +180,11 @@ Return a new [`RiverNetwork`](@ref) with the specified `barriers` (edge indices 
 `barrier_names`) removed or retrofitted to `(passability_up, passability_down)`.
 Does not mutate `river`.
 """
-function remove_barriers(river::RiverNetwork, barriers::AbstractVector;
-                         passability_up::Real=1.0,
-                         passability_down::Real=1.0)
+function remove_barriers(
+        river::RiverNetwork, barriers::AbstractVector;
+        passability_up::Real = 1.0,
+        passability_down::Real = 1.0
+    )
     pu = Float64(passability_up)
     pd = Float64(passability_down)
     (isfinite(pu) && 0.0 <= pu <= 1.0) ||
@@ -188,7 +192,7 @@ function remove_barriers(river::RiverNetwork, barriers::AbstractVector;
     (isfinite(pd) && 0.0 <= pd <= 1.0) ||
         throw(ArgumentError("passability_down must lie in [0, 1], got $passability_down"))
     E = length(river.edges)
-    bmap = Dict{Symbol,Int}(nm => k for (k, nm) in enumerate(river.barrier_names))
+    bmap = Dict{Symbol, Int}(nm => k for (k, nm) in enumerate(river.barrier_names))
     new_up = copy(river.passability_up)
     new_dn = copy(river.passability_down)
     for b in barriers
@@ -204,18 +208,20 @@ function remove_barriers(river::RiverNetwork, barriers::AbstractVector;
         new_up[idx] = pu
         new_dn[idx] = pd
     end
-    return RiverNetwork(river.lengths, river.edges;
-                        reach_names=river.reach_names,
-                        outlet=river.outlet,
-                        passability_up=new_up,
-                        passability_down=new_dn,
-                        barrier_names=river.barrier_names,
-                        barrier_costs=river.barrier_costs)
+    return RiverNetwork(
+        river.lengths, river.edges;
+        reach_names = river.reach_names,
+        outlet = river.outlet,
+        passability_up = new_up,
+        passability_down = new_dn,
+        barrier_names = river.barrier_names,
+        barrier_costs = river.barrier_costs
+    )
 end
 
 # Compute pairwise reach passability matrix C[i, j] using maximum-product path passabilities
 # (exact unique path product on every dendritic tree; natural extension on braided DAGs).
-function _river_passability_matrix(river::RiverNetwork; round_trip::Bool=true)
+function _river_passability_matrix(river::RiverNetwork; round_trip::Bool = true)
     N = length(river.lengths)
     D = fill(Inf, N, N)
     for i in 1:N
@@ -288,10 +294,12 @@ Setting `percent = false` returns values on `[0, 1]` instead of `[0, 100]`. Sett
 `round_trip = false` uses one-way directional passabilities (`p_m^up` upstream, `p_m^down`
 downstream) instead of Cote et al.'s symmetric round-trip product `p_m^up * p_m^down`.
 """
-function dendritic_connectivity_index(river::RiverNetwork;
-                                      mode::Symbol=:diadromous,
-                                      round_trip::Bool=true,
-                                      percent::Bool=true)
+function dendritic_connectivity_index(
+        river::RiverNetwork;
+        mode::Symbol = :diadromous,
+        round_trip::Bool = true,
+        percent::Bool = true
+    )
     mode in (:diadromous, :potamodromous) ||
         throw(ArgumentError("mode must be :diadromous or :potamodromous, got :$mode"))
     L = sum(river.lengths)
@@ -359,12 +367,14 @@ Evaluate the exact marginal gain `ΔDCI_e` of removing each barrier individually
   synergies), and falls back to sequential greedy removal otherwise.
 - `method = :exact` or `:greedy` forces the corresponding solver.
 """
-function barrier_removal_priority(river::RiverNetwork;
-                                  mode::Symbol=:diadromous,
-                                  budget::Union{Nothing,Real}=nothing,
-                                  method::Symbol=:auto,
-                                  round_trip::Bool=true,
-                                  percent::Bool=true)
+function barrier_removal_priority(
+        river::RiverNetwork;
+        mode::Symbol = :diadromous,
+        budget::Union{Nothing, Real} = nothing,
+        method::Symbol = :auto,
+        round_trip::Bool = true,
+        percent::Bool = true
+    )
     mode in (:diadromous, :potamodromous) ||
         throw(ArgumentError("mode must be :diadromous or :potamodromous, got :$mode"))
     method in (:auto, :exact, :greedy) ||
@@ -383,21 +393,25 @@ function barrier_removal_priority(river::RiverNetwork;
             gpc[e] = c > 0.0 ? (marg[e] / c) : (marg[e] > 0.0 ? Inf : 0.0)
         end
     end
-    ranking = sortperm(1:E; by=e -> (-marg[e], river.barrier_costs[e], e))
+    ranking = sortperm(1:E; by = e -> (-marg[e], river.barrier_costs[e], e))
 
     if budget === nothing
-        return BarrierPriority(mode, base_dci, copy(river.barrier_names), collect(1:E),
-                               copy(river.barrier_costs), marg, gpc, ranking, Int[], 0.0,
-                               base_dci, :marginal_only)
+        return BarrierPriority(
+            mode, base_dci, copy(river.barrier_names), collect(1:E),
+            copy(river.barrier_costs), marg, gpc, ranking, Int[], 0.0,
+            base_dci, :marginal_only
+        )
     end
 
     B = Float64(budget)
     (isfinite(B) && B >= 0.0) ||
         throw(ArgumentError("budget must be finite and nonnegative, got $budget"))
 
-    active = Int[e
-                 for e in 1:E
-                 if (river.passability_up[e] < 1.0 || river.passability_down[e] < 1.0)]
+    active = Int[
+        e
+            for e in 1:E
+            if (river.passability_up[e] < 1.0 || river.passability_down[e] < 1.0)
+    ]
     use_method = method === :auto ? (length(active) <= 16 ? :exact : :greedy) : method
 
     selected = Int[]
@@ -415,12 +429,12 @@ function barrier_removal_priority(river::RiverNetwork;
                     cost_s += river.barrier_costs[active[bit + 1]]
                 end
             end
-            cost_s <= B + 1e-12 || continue
+            cost_s <= B + 1.0e-12 || continue
             sub = Int[active[bit + 1] for bit in 0:(m - 1) if ((mask >> bit) & 1) == 1]
             r_sub = remove_barriers(river, sub)
             d_sub = dendritic_connectivity_index(r_sub; mode, round_trip, percent)
-            if d_sub > best_dci + 1e-12 ||
-               (abs(d_sub - best_dci) <= 1e-12 && cost_s < best_cost - 1e-12)
+            if d_sub > best_dci + 1.0e-12 ||
+                    (abs(d_sub - best_dci) <= 1.0e-12 && cost_s < best_cost - 1.0e-12)
                 best_dci = d_sub
                 best_cost = cost_s
                 selected = sub
@@ -437,14 +451,16 @@ function barrier_removal_priority(river::RiverNetwork;
             best_gain = 0.0
             for e in sort!(collect(remaining))
                 c = river.barrier_costs[e]
-                c <= rem_budget + 1e-12 || continue
+                c <= rem_budget + 1.0e-12 || continue
                 r_try = remove_barriers(cur_river, Int[e])
                 d_try = dendritic_connectivity_index(r_try; mode, round_trip, percent)
                 gain = max(0.0, d_try - cur_dci)
                 ratio = c > 0.0 ? (gain / c) : (gain > 0.0 ? Inf : 0.0)
-                if gain > 1e-12 &&
-                   (ratio > best_ratio + 1e-12 ||
-                    (abs(ratio - best_ratio) <= 1e-12 && gain > best_gain + 1e-12))
+                if gain > 1.0e-12 &&
+                        (
+                        ratio > best_ratio + 1.0e-12 ||
+                            (abs(ratio - best_ratio) <= 1.0e-12 && gain > best_gain + 1.0e-12)
+                    )
                     best_e = e
                     best_ratio = ratio
                     best_gain = gain
@@ -462,9 +478,11 @@ function barrier_removal_priority(river::RiverNetwork;
     end
 
     sort!(selected)
-    return BarrierPriority(mode, base_dci, copy(river.barrier_names), collect(1:E),
-                           copy(river.barrier_costs), marg, gpc, ranking, selected,
-                           best_cost, best_dci, use_method)
+    return BarrierPriority(
+        mode, base_dci, copy(river.barrier_names), collect(1:E),
+        copy(river.barrier_costs), marg, gpc, ranking, selected,
+        best_cost, best_dci, use_method
+    )
 end
 
 """
@@ -484,10 +502,12 @@ downstream reach `d` without protecting its upstream catchment `u`).
 - `use_passability = true` multiplies each path weight by the downstream passability
   product `∏ p_e^down`.
 """
-function river_connectivity_weights(river::RiverNetwork;
-                                    decay::Real=0.0,
-                                    transitive::Bool=true,
-                                    use_passability::Bool=true)
+function river_connectivity_weights(
+        river::RiverNetwork;
+        decay::Real = 0.0,
+        transitive::Bool = true,
+        use_passability::Bool = true
+    )
     dec = Float64(decay)
     (isfinite(dec) && dec >= 0.0) ||
         throw(ArgumentError("decay must be finite and nonnegative, got $decay"))
@@ -509,7 +529,7 @@ function river_connectivity_weights(river::RiverNetwork;
     end
 
     # Directed downstream adjacency list: u -> (d, edge_weight)
-    adj = [Tuple{Int,Float64}[] for _ in 1:N]
+    adj = [Tuple{Int, Float64}[] for _ in 1:N]
     for (k, (u, d)) in enumerate(river.edges)
         pw = use_passability ? river.passability_down[k] : 1.0
         w = exp(-dec) * pw

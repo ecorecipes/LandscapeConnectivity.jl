@@ -24,10 +24,12 @@ struct StepData
     covariates::Matrix{Float64}
     cov_names::Vector{Symbol}
 
-    function StepData(stratum_id::AbstractVector{<:Integer},
-                      used::AbstractVector{Bool},
-                      covariates::AbstractMatrix{<:Real};
-                      cov_names::Union{Nothing,AbstractVector}=nothing)
+    function StepData(
+            stratum_id::AbstractVector{<:Integer},
+            used::AbstractVector{Bool},
+            covariates::AbstractMatrix{<:Real};
+            cov_names::Union{Nothing, AbstractVector} = nothing
+        )
         N = length(stratum_id)
         N >= 2 || throw(MovementModelError("StepData requires at least 2 rows"))
         length(used) == N ||
@@ -58,8 +60,8 @@ struct StepData
         end
 
         # Validate matched case-control structure per stratum (1 used + >= 1 available)
-        counts_tot = Dict{Int,Int}()
-        counts_used = Dict{Int,Int}()
+        counts_tot = Dict{Int, Int}()
+        counts_used = Dict{Int, Int}()
         for i in 1:N
             s = sids[i]
             counts_tot[s] = get(counts_tot, s, 0) + 1
@@ -168,7 +170,7 @@ function _issf_hess!(H::Matrix{Float64}, beta::Vector{Float64}, obj::_ISSFNLL)
 end
 
 function _build_strata_index(data::StepData)
-    by_s = Dict{Int,Vector{Int}}()
+    by_s = Dict{Int, Vector{Int}}()
     order = Int[]
     for (i, s) in enumerate(data.stratum_id)
         if !haskey(by_s, s)
@@ -209,10 +211,12 @@ Exact gradients and observed Fisher Hessians are evaluated with `ForwardDiff` an
 via `Optim.NewtonTrustRegion` (with `LBFGS` fallback), yielding exact asymptotic standard
 errors matching R `survival::clogit` (`method = "exact"`).
 """
-function fit_issf(data::StepData;
-                  ridge::Real=0.0,
-                  tol::Real=1e-10,
-                  maxiter::Int=500)
+function fit_issf(
+        data::StepData;
+        ridge::Real = 0.0,
+        tol::Real = 1.0e-10,
+        maxiter::Int = 500
+    )
     lam = Float64(ridge)
     (isfinite(lam) && lam >= 0.0) ||
         throw(ArgumentError("ridge must be finite and nonnegative, got $ridge"))
@@ -228,13 +232,13 @@ function fit_issf(data::StepData;
     fg! = (G, b) -> _issf_grad!(G, b, obj)
     fh! = (H, b) -> _issf_hess!(H, b, obj)
     td = Optim.TwiceDifferentiable(obj, fg!, fh!, beta0)
-    opts = Optim.Options(; g_tol=tf, iterations=maxiter)
+    opts = Optim.Options(; g_tol = tf, iterations = maxiter)
     res = Optim.optimize(td, beta0, Optim.NewtonTrustRegion(), opts)
     beta_hat = Vector{Float64}(Optim.minimizer(res))
     conv = Optim.converged(res)
 
     if !conv
-        res2 = Optim.optimize(obj, fg!, beta_hat, Optim.LBFGS(), opts; inplace=true)
+        res2 = Optim.optimize(obj, fg!, beta_hat, Optim.LBFGS(), opts; inplace = true)
         if Optim.minimum(res2) <= Optim.minimum(res)
             beta_hat = Vector{Float64}(Optim.minimizer(res2))
             conv = Optim.converged(res2)
@@ -245,13 +249,13 @@ function fit_issf(data::StepData;
     # Exact observed Fisher information at beta_hat
     H = ForwardDiff.hessian(obj, beta_hat)
     Hs = Symmetric(0.5 .* (H .+ transpose(H)))
-    F = cholesky(Hs; check=false)
+    F = cholesky(Hs; check = false)
     vcov = if issuccess(F)
         Matrix{Float64}(inv(F))
     else
         # Check whether near-singular via eigendecomposition
         ev = eigen(Hs)
-        if minimum(ev.values) <= 1e-12 * max(1.0, maximum(ev.values))
+        if minimum(ev.values) <= 1.0e-12 * max(1.0, maximum(ev.values))
             throw(MovementModelError("singular observed Fisher information in fit_issf (collinear or within-stratum constant covariate); check covariates or set ridge > 0"))
         end
         Matrix{Float64}(inv(Hs))
@@ -278,17 +282,19 @@ function fit_issf(data::StepData;
             r == u_r && continue
             n_pairs += 1
             er = eta[r]
-            if eu > er + 1e-14
+            if eu > er + 1.0e-14
                 n_concord += 1.0
-            elseif abs(eu - er) <= 1e-14
+            elseif abs(eu - er) <= 1.0e-14
                 n_concord += 0.5
             end
         end
     end
     conc = n_pairs > 0 ? (n_concord / n_pairs) : NaN
 
-    return ISSFResult(beta_hat, se, vcov, zvals, pvals, copy(data.cov_names), ll, null_ll,
-                      aic_val, conc, length(strata_rows), length(data.used), lam, conv)
+    return ISSFResult(
+        beta_hat, se, vcov, zvals, pvals, copy(data.cov_names), ll, null_ll,
+        aic_val, conc, length(strata_rows), length(data.used), lam, conv
+    )
 end
 
 """
@@ -317,8 +323,10 @@ Compute log Relative Selection Strength `(x1 - x2)' β̂`, its delta-method stan
 `√((x1 - x2)' Σ̂ (x1 - x2))`, point `rss`, and 95% Wald confidence interval on the RSS
 scale.
 """
-function log_rss(fit::ISSFResult, x1::AbstractVector{<:Real}, x2::AbstractVector{<:Real};
-                 z_crit::Real=1.959963984540054)
+function log_rss(
+        fit::ISSFResult, x1::AbstractVector{<:Real}, x2::AbstractVector{<:Real};
+        z_crit::Real = 1.959963984540054
+    )
     p = length(fit.coef)
     (length(x1) == p && length(x2) == p) ||
         throw(ArgumentError("x1 and x2 must have length $p matching fit.coef"))
@@ -327,8 +335,10 @@ function log_rss(fit::ISSFResult, x1::AbstractVector{<:Real}, x2::AbstractVector
     v = max(0.0, dot(diff_x, fit.vcov * diff_x))
     se_lr = sqrt(v)
     zc = Float64(z_crit)
-    return (; log_rss=lr, se=se_lr, rss=exp(lr), ci_lower=exp(lr - zc * se_lr),
-            ci_upper=exp(lr + zc * se_lr))
+    return (;
+        log_rss = lr, se = se_lr, rss = exp(lr), ci_lower = exp(lr - zc * se_lr),
+        ci_upper = exp(lr + zc * se_lr),
+    )
 end
 
 # ------------------------------------------------------------------------------
@@ -355,11 +365,12 @@ function _rand_gamma(rng::AbstractRNG, shape::Float64, scale::Float64)
             return d * v * scale
         end
     end
+    return
 end
 
 # Best & Fisher (1979) exact rejection sampler for von Mises(0, kappa)
 function _rand_vonmises(rng::AbstractRNG, kappa::Float64)
-    if kappa < 1e-8
+    if kappa < 1.0e-8
         return (2.0 * rand(rng) - 1.0) * Float64(pi)
     end
     tau = 1.0 + sqrt(1.0 + 4.0 * kappa * kappa)
@@ -377,12 +388,13 @@ function _rand_vonmises(rng::AbstractRNG, kappa::Float64)
             return u3 > 0.5 ? theta : -theta
         end
     end
+    return
 end
 
 # Normalising constant of von Mises(0, kappa) via SpecialFunctions.besseli
 function _vonmises_density(theta::Float64, kappa::Float64)
     return exp(kappa * cos(theta)) /
-           (2.0 * Float64(pi) * besseli(0, kappa))
+        (2.0 * Float64(pi) * besseli(0, kappa))
 end
 
 function _wrap_angle(a::Float64)
@@ -424,7 +436,7 @@ struct MovementTrajectory
     step_lengths::Vector{Float64}
     turning_angles::Vector{Float64}
     habitat_values::Vector{Float64}
-    step_data::Union{Nothing,StepData}
+    step_data::Union{Nothing, StepData}
 end
 
 """
@@ -445,17 +457,19 @@ within the surface extent, and selected with softmax weights proportional to
 
 `start` may be a continuous `(x, y)` coordinate tuple within `spatial_extent(surf)`.
 """
-function simulate_movement(surf::ResistanceSurface,
-                           beta_hab::Real,
-                           step_scale::Real,
-                           kappa::Real;
-                           start::Tuple{<:Real,<:Real},
-                           steps::Integer=200,
-                           step_shape::Real=2.0,
-                           n_candidates::Integer=25,
-                           initial_heading::Real=0.0,
-                           collect_steps::Bool=false,
-                           rng::AbstractRNG=Xoshiro(1))
+function simulate_movement(
+        surf::ResistanceSurface,
+        beta_hab::Real,
+        step_scale::Real,
+        kappa::Real;
+        start::Tuple{<:Real, <:Real},
+        steps::Integer = 200,
+        step_shape::Real = 2.0,
+        n_candidates::Integer = 25,
+        initial_heading::Real = 0.0,
+        collect_steps::Bool = false,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     bh = Float64(beta_hab)
     sc = Float64(step_scale)
     sh = Float64(step_shape)
@@ -496,7 +510,7 @@ function simulate_movement(surf::ResistanceSurface,
 
     sids = Int[]
     used_vec = Bool[]
-    cov_rows = Vector{NTuple{4,Float64}}()
+    cov_rows = Vector{NTuple{4, Float64}}()
 
     cand_x = Float64[]
     cand_y = Float64[]
@@ -573,9 +587,13 @@ function simulate_movement(surf::ResistanceSurface,
             for k in eachindex(cand_x)
                 push!(sids, t)
                 push!(used_vec, k == chosen)
-                push!(cov_rows,
-                      (cand_hab[k], cand_sl[k], log(max(cand_sl[k], 1e-12)),
-                       cos(cand_ta[k])))
+                push!(
+                    cov_rows,
+                    (
+                        cand_hab[k], cand_sl[k], log(max(cand_sl[k], 1.0e-12)),
+                        cos(cand_ta[k]),
+                    )
+                )
             end
         end
     end
@@ -588,8 +606,10 @@ function simulate_movement(surf::ResistanceSurface,
             X[i, 3] = row[3]
             X[i, 4] = row[4]
         end
-        StepData(sids, used_vec, X;
-                 cov_names=[:habitat, :step_length, :log_step_length, :cos_turn])
+        StepData(
+            sids, used_vec, X;
+            cov_names = [:habitat, :step_length, :log_step_length, :cos_turn]
+        )
     else
         nothing
     end
@@ -612,28 +632,30 @@ observed step lengths are used. Returns covariates `[:habitat, :step_length,
 :log_step_length, :cos_turn]` so that [`fit_issf`](@ref) recovers both habitat selection
 `β_hab` and movement-kernel updates (`κ`, `Δshape`, `Δrate`).
 """
-function sample_available_steps(traj::MovementTrajectory,
-                                surf::ResistanceSurface;
-                                n_available::Integer=15,
-                                tentative_shape::Union{Nothing,Real}=nothing,
-                                tentative_scale::Union{Nothing,Real}=nothing,
-                                rng::AbstractRNG=Xoshiro(1))
+function sample_available_steps(
+        traj::MovementTrajectory,
+        surf::ResistanceSurface;
+        n_available::Integer = 15,
+        tentative_shape::Union{Nothing, Real} = nothing,
+        tentative_scale::Union{Nothing, Real} = nothing,
+        rng::AbstractRNG = Xoshiro(1)
+    )
     m_av = Int(n_available)
     m_av >= 1 || throw(ArgumentError("n_available must be >= 1, got $n_available"))
     T = length(traj.step_lengths)
     T >= 2 || throw(MovementModelError("trajectory must have at least 2 steps"))
 
     mu_l = mean(traj.step_lengths)
-    var_l = max(var(traj.step_lengths), 1e-6)
+    var_l = max(var(traj.step_lengths), 1.0e-6)
     sh = tentative_shape === nothing ? max(0.25, (mu_l * mu_l) / var_l) :
-         Float64(tentative_shape)
-    sc = tentative_scale === nothing ? max(1e-4, var_l / mu_l) : Float64(tentative_scale)
+        Float64(tentative_shape)
+    sc = tentative_scale === nothing ? max(1.0e-4, var_l / mu_l) : Float64(tentative_scale)
     (isfinite(sh) && sh > 0.0 && isfinite(sc) && sc > 0.0) ||
         throw(ArgumentError("tentative_shape and tentative_scale must be finite and positive"))
 
     sids = Int[]
     used_vec = Bool[]
-    cov_rows = Vector{NTuple{4,Float64}}()
+    cov_rows = Vector{NTuple{4, Float64}}()
 
     # Start from step 2 so previous heading is defined cleanly
     for t in 2:T
@@ -645,7 +667,7 @@ function sample_available_steps(traj::MovementTrajectory,
         ta_obs = _wrap_angle(traj.headings[t] - h_prev)
         hab_obs = traj.habitat_values[t]
 
-        avail_rows = NTuple{4,Float64}[]
+        avail_rows = NTuple{4, Float64}[]
         attempts = 0
         while length(avail_rows) < m_av && attempts < 20 * m_av
             attempts += 1
@@ -656,14 +678,14 @@ function sample_available_steps(traj::MovementTrajectory,
             ny_p = y_prev + sl * sin(hd)
             r = _lookup_surface_resistance(surf, nx_p, ny_p)
             if isfinite(r)
-                push!(avail_rows, (-log(r), sl, log(max(sl, 1e-12)), cos(ta)))
+                push!(avail_rows, (-log(r), sl, log(max(sl, 1.0e-12)), cos(ta)))
             end
         end
         isempty(avail_rows) && continue
 
         push!(sids, t)
         push!(used_vec, true)
-        push!(cov_rows, (hab_obs, sl_obs, log(max(sl_obs, 1e-12)), cos(ta_obs)))
+        push!(cov_rows, (hab_obs, sl_obs, log(max(sl_obs, 1.0e-12)), cos(ta_obs)))
         for row in avail_rows
             push!(sids, t)
             push!(used_vec, false)
@@ -681,6 +703,8 @@ function sample_available_steps(traj::MovementTrajectory,
         X[i, 3] = row[3]
         X[i, 4] = row[4]
     end
-    return StepData(sids, used_vec, X;
-                    cov_names=[:habitat, :step_length, :log_step_length, :cos_turn])
+    return StepData(
+        sids, used_vec, X;
+        cov_names = [:habitat, :step_length, :log_step_length, :cos_turn]
+    )
 end
