@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009) · LandscapeConnectivity.jl</title><meta name="title" content="Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009) · LandscapeConnectivity.jl"/><meta property="og:title" content="Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009) · LandscapeConnectivity.jl"/><meta property="twitter:title" content="Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009) · LandscapeConnectivity.jl"/><meta name="description" content="Documentation for LandscapeConnectivity.jl."/><meta property="og:description" content="Documentation for LandscapeConnectivity.jl."/><meta property="twitter:description" content="Documentation for LandscapeConnectivity.jl."/><meta property="og:url" content="https://ecorecipes.github.io/LandscapeConnectivity.jl/tutorials/02_ecology_hanski2000_metapopulation_and_cote2009_rivers/"/><meta property="twitter:url" content="https://ecorecipes.github.io/LandscapeConnectivity.jl/tutorials/02_ecology_hanski2000_metapopulation_and_cote2009_rivers/"/><link rel="canonical" href="https://ecorecipes.github.io/LandscapeConnectivity.jl/tutorials/02_ecology_hanski2000_metapopulation_and_cote2009_rivers/"/><script data-outdated-warner src="../../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL="../.."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../../assets/documenter.js"></script><script src="../../search_index.js"></script><script src="../../siteinfo.js"></script><script src="../../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../../assets/themeswap.js"></script></head><body><div id="documenter"><nav class="docs-sidebar"><div class="docs-package-name"><span class="docs-autofit"><a href="../../">LandscapeConnectivity.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../../">Home</a></li><li><span class="tocitem">Case Studies &amp; Tutorials</span><ul><li><a class="tocitem" href="../01_ecology_mcrae2008_circuit_and_saura2007_dpc/">Circuit-theory pinch-points (McRae et al. 2008) and stepping-stone habitat availability (Saura &amp; Pascual-Hortal 2007; Saura &amp; Rubio 2010)</a></li><li class="is-active"><a class="tocitem" href>Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009)</a><ul class="internal"><li><a class="tocitem" href="#About-this-case-study"><span>About this case study</span></a></li><li><a class="tocitem" href="#Part-1:-Metapopulation-capacity-and-extinction-threshold-(Hanski-and-Ovaskainen-2000)"><span>Part 1: Metapopulation capacity and extinction threshold (Hanski &amp; Ovaskainen 2000)</span></a></li><li><a class="tocitem" href="#Part-2:-Dendritic-river-connectivity-and-dam-removal-(Cote-et-al.-2009)"><span>Part 2: Dendritic river connectivity and dam removal (Cote et al. 2009)</span></a></li><li><a class="tocitem" href="#Part-3:-Live-wiring-into-ConservationPlanning.jl-and-DecisionAnalysis.jl"><span>Part 3: Live wiring into <code>ConservationPlanning.jl</code> and <code>DecisionAnalysis.jl</code></span></a></li><li><a class="tocitem" href="#Summary"><span>Summary</span></a></li></ul></li><li><a class="tocitem" href="../03_ecology_fragstats_and_avgar2016_issf/">FRAGSTATS fragmentation gradients (McGarigal et al. 2012) and integrated Step-Selection Functions (Avgar et al. 2016)</a></li></ul></li><li><span class="tocitem">API Reference</span><ul><li><a class="tocitem" href="../../api/resistance_circuit/">Resistance surfaces, least-cost and circuit theory</a></li><li><a class="tocitem" href="../../api/habitat_rivers/">Habitat availability and dendritic river networks</a></li><li><a class="tocitem" href="../../api/fragstats_metapop_movement/">FRAGSTATS, metapopulations and movement (iSSF)</a></li><li><a class="tocitem" href="../../api/extensions/">Ecosystem interfaces, extensions and exceptions</a></li></ul></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Case Studies &amp; Tutorials</a></li><li class="is-active"><a href>Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009)</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009)</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/ecorecipes/LandscapeConnectivity.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-navbar-link" href="https://github.com/ecorecipes/LandscapeConnectivity.jl/blob/main/docs/src/tutorials/02_ecology_hanski2000_metapopulation_and_cote2009_rivers.md" title="Edit source on GitHub"><span class="docs-icon fa-solid"></span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Metapopulation-capacity-(Hanski-and-Ovaskainen-2000)-and-dendritic-river-barrier-prioritisation-(Cote-et-al.-2009)"><a class="docs-heading-anchor" href="#Metapopulation-capacity-(Hanski-and-Ovaskainen-2000)-and-dendritic-river-barrier-prioritisation-(Cote-et-al.-2009)">Metapopulation capacity (Hanski &amp; Ovaskainen 2000) and dendritic river barrier prioritisation (Cote et al. 2009)</a><a id="Metapopulation-capacity-(Hanski-and-Ovaskainen-2000)-and-dendritic-river-barrier-prioritisation-(Cote-et-al.-2009)-1"></a><a class="docs-heading-anchor-permalink" href="#Metapopulation-capacity-(Hanski-and-Ovaskainen-2000)-and-dendritic-river-barrier-prioritisation-(Cote-et-al.-2009)" title="Permalink"></a></h1><p>Simon Frost</p><ul><li><a href="#about-this-case-study">About this case study</a></li><li><a href="#part-1-metapopulation-capacity-and-extinction-threshold-hanski--ovaskainen-2000">Part 1: Metapopulation capacity and extinction threshold (Hanski &amp; Ovaskainen 2000)</a><ul><li><a href="#persistence-threshold-lambda_m--delta--ec-and-stochastic-ifm-verification">Persistence threshold <span>$\lambda_M &gt; \delta = e/c$</span> and stochastic IFM verification</a></li></ul></li><li><a href="#part-2-dendritic-river-connectivity-and-dam-removal-cote-et-al-2009">Part 2: Dendritic river connectivity and dam removal (Cote et al. 2009)</a></li><li><a href="#part-3-live-wiring-into-conservationplanningjl-and-decisionanalysisjl">Part 3: Live wiring into <code>ConservationPlanning.jl</code> and <code>DecisionAnalysis.jl</code></a><ul><li><a href="#upstream-watershed-reserve-design-via-conservationplanningjl">Upstream watershed reserve design via <code>ConservationPlanning.jl</code></a></li><li><a href="#dam-removal-choice-under-flow-uncertainty-via-decisionanalysisjl">Dam-removal choice under flow uncertainty via <code>DecisionAnalysis.jl</code></a></li></ul></li><li><a href="#summary">Summary</a></li></ul><h2 id="About-this-case-study"><a class="docs-heading-anchor" href="#About-this-case-study">About this case study</a><a id="About-this-case-study-1"></a><a class="docs-heading-anchor-permalink" href="#About-this-case-study" title="Permalink"></a></h2><p>Fragmented terrestrial patch networks and dammed dendritic river networks share a common mathematical theme: <strong>persistence and longitudinal access exhibit sharp structural thresholds</strong> that cannot be understood from total habitat area alone.</p><ol><li><strong>Spatially realistic metapopulation theory</strong> (<strong>Hanski &amp; Ovaskainen  2000</strong>, <em>“The metapopulation capacity of a fragmented landscape”</em>,  <em>Nature</em> 404:755–758,  <a href="https://doi.org/10.1038/35008063">doi:10.1038/35008063</a>) proves  that a species with extinction-to-colonisation ratio <span>$\delta = e/c$</span>  persists in a fragmented network if and only if the landscape’s  leading Perron–Frobenius eigenvalue — its <strong>metapopulation capacity  <span>$\lambda_M$</span></strong> — exceeds <span>$\delta$</span>, and ranks patch persistence value  by <span>$V_i = \lambda_M v_i^2$</span>.</li><li><strong>Dendritic river connectivity</strong> (<strong>Cote, Kehler, Bourne &amp; Wiersma  2009</strong>, <em>“A new measure of longitudinal connectivity for stream  networks”</em>, <em>Landscape Ecology</em> 24:101–113,  <a href="https://doi.org/10.1007/s10980-008-9283-y">doi:10.1007/s10980-008-9283-y</a>)  contrasts <strong>diadromous</strong> connectivity (<span>$\mathrm{DCI}_d$</span>,  ocean-to-headwater migration) against <strong>potamodromous</strong> connectivity  (<span>$\mathrm{DCI}_p$</span>, all-pairs freshwater access), showing why a  single impassable dam near the river mouth devastates  <span>$\mathrm{DCI}_d$</span> while leaving <span>$\mathrm{DCI}_p$</span> relatively intact —  and why sequential downstream-first dam removal creates strong  combinatorial unlocking synergies.</li></ol><p>Every metric, equilibrium curve, stochastic trajectory, conservation reserve plan (<code>ConservationPlanning.jl</code> + <code>HiGHS</code>), spectral elasticity (<code>ResilienceCore.jl</code>), and decision-analytic recommendation (<code>DecisionAnalysis.jl</code>) below is computed live.</p><h2 id="Part-1:-Metapopulation-capacity-and-extinction-threshold-(Hanski-and-Ovaskainen-2000)"><a class="docs-heading-anchor" href="#Part-1:-Metapopulation-capacity-and-extinction-threshold-(Hanski-and-Ovaskainen-2000)">Part 1: Metapopulation capacity and extinction threshold (Hanski &amp; Ovaskainen 2000)</a><a id="Part-1:-Metapopulation-capacity-and-extinction-threshold-(Hanski-and-Ovaskainen-2000)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-1:-Metapopulation-capacity-and-extinction-threshold-(Hanski-and-Ovaskainen-2000)" title="Permalink"></a></h2><p>We assemble a 16-patch dry-meadow network inspired by the Åland Glanville fritillary (<em>Melitaea cinxia</em>) system, with patch areas <span>$A_i \in [0.4, 5.2]$</span> ha, spatial coordinates spanning a <span>$7 \times 5$</span> km domain, and inverse mean dispersal distance <span>$\alpha = 0.65\text{ km}^{-1}$</span>. The symmetric landscape matrix is <span>$M_{ij} = \exp(-\alpha d_{ij}) A_i A_j$</span> (<span>$i \ne j$</span>, <span>$M_{ii} = 0$</span>).</p><pre><code class="language-julia hljs">using ConservationPlanning
+using DecisionAnalysis
+using HiGHS
+using LandscapeConnectivity
+using LinearAlgebra
+using Plots
+using Random
+using ResilienceCore
+using Statistics
+include(joinpath(&quot;..&quot;, &quot;_common.jl&quot;))
+
+function build_hanski_network(; seed=2000)
+    rng = Xoshiro(seed)
+    n = 16
+    # Core western cluster (patches 1-7), central bridge (8-10), eastern cluster (11-16)
+    coords = [
+        0.5 2.4;  1.1 3.4;  1.4 1.9;  1.8 2.8;  2.1 1.2;  2.4 2.4;  1.0 0.8;
+        3.2 2.3;  3.6 3.5;  4.0 1.8;
+        4.9 2.6;  5.3 1.4;  5.6 3.3;  6.0 2.1;  6.5 3.0;  6.2 0.7;
+    ]
+    areas = [2.8, 1.6, 4.4, 3.6, 1.9, 5.2, 1.1,
+             2.2, 0.9, 2.5,
+             3.8, 2.4, 1.7, 4.1, 1.3, 0.6]
+    pnames = [Symbol(:P, i) for i in 1:n]
+    D = [hypot(coords[i, 1] - coords[j, 1], coords[i, 2] - coords[j, 2])
+         for i in 1:n, j in 1:n]
+    mp = MetapopulationLandscape(areas, D; alpha=0.65, patch_names=pnames)
+    return mp, coords
+end
+
+mp, coords = build_hanski_network()
+cap = metapopulation_capacity(mp)
+drops = patch_removal_capacity(mp)
+
+# Verify exact parity with ResilienceCore.ProjectionMatrix
+pm_rc = ResilienceCore.ProjectionMatrix(mp)
+lam_rc = ResilienceCore.growth_rate(pm_rc)
+
+println(&quot;Metapopulation capacity λ_M = &quot;, round(cap.lambda_m; digits=4),
+        &quot; (ResilienceCore.growth_rate = &quot;, round(lam_rc; digits=4), &quot;)&quot;)
+
+top8 = cap.ranking[1:8]
+rows_mp = [[mp.patch_names[i], mp.areas[i], cap.eigenvector[i],
+            cap.patch_contributions[i], drops[i]] for i in top8]
+
+md_table([&quot;Patch&quot;, &quot;Area (ha)&quot;, &quot;Eigenvector v&quot;, &quot;Patch value V&quot;,
+          &quot;Exact removal Δλ_M&quot;], rows_mp; digits=3)</code></pre><pre><code class="nohighlight hljs">Metapopulation capacity λ_M = 32.8634 (ResilienceCore.growth_rate = 32.8634)</code></pre><table><tr><th style="text-align: left">Patch</th><th style="text-align: right">Area (ha)</th><th style="text-align: right">Eigenvector v</th><th style="text-align: right">Patch value V</th><th style="text-align: right">Exact removal Δλ_M</th></tr><tr><td style="text-align: left"><code>P6</code></td><td style="text-align: right">5.2</td><td style="text-align: right">0.508</td><td style="text-align: right">8.477</td><td style="text-align: right">10.862</td></tr><tr><td style="text-align: left"><code>P3</code></td><td style="text-align: right">4.4</td><td style="text-align: right">0.431</td><td style="text-align: right">6.096</td><td style="text-align: right">7.001</td></tr><tr><td style="text-align: left"><code>P4</code></td><td style="text-align: right">3.6</td><td style="text-align: right">0.416</td><td style="text-align: right">5.7</td><td style="text-align: right">6.535</td></tr><tr><td style="text-align: left"><code>P8</code></td><td style="text-align: right">2.2</td><td style="text-align: right">0.261</td><td style="text-align: right">2.246</td><td style="text-align: right">2.39</td></tr><tr><td style="text-align: left"><code>P1</code></td><td style="text-align: right">2.8</td><td style="text-align: right">0.245</td><td style="text-align: right">1.968</td><td style="text-align: right">2.048</td></tr><tr><td style="text-align: left"><code>P11</code></td><td style="text-align: right">3.8</td><td style="text-align: right">0.242</td><td style="text-align: right">1.918</td><td style="text-align: right">1.862</td></tr><tr><td style="text-align: left"><code>P10</code></td><td style="text-align: right">2.5</td><td style="text-align: right">0.221</td><td style="text-align: right">1.599</td><td style="text-align: right">1.641</td></tr><tr><td style="text-align: left"><code>P5</code></td><td style="text-align: right">1.9</td><td style="text-align: right">0.207</td><td style="text-align: right">1.415</td><td style="text-align: right">1.47</td></tr></table><p>Notice how patch <code>P6</code> (5.2 ha, centrally situated inside the dense western cluster) carries the largest single persistence contribution <span>$V_i = \lambda_M v_i^2$</span>, and the eigenvector approximation <span>$V_i$</span> closely tracks the exact removal drop <span>$\Delta\lambda_{M, i}$</span> across all patches.</p><h3 id="Persistence-threshold-\\lambda_M-\\delta-e/c-and-stochastic-IFM-verification"><a class="docs-heading-anchor" href="#Persistence-threshold-\\lambda_M-\\delta-e/c-and-stochastic-IFM-verification">Persistence threshold <span>$\lambda_M &gt; \delta = e/c$</span> and stochastic IFM verification</a><a id="Persistence-threshold-\\lambda_M-\\delta-e/c-and-stochastic-IFM-verification-1"></a><a class="docs-heading-anchor-permalink" href="#Persistence-threshold-\\lambda_M-\\delta-e/c-and-stochastic-IFM-verification" title="Permalink"></a></h3><p>Sweeping <span>$\delta = e/c$</span> across <span>$\lambda_M$</span> reproduces the classic transcritical phase transition of <strong>Hanski &amp; Ovaskainen (2000)</strong> Fig. 1: positive equilibrium occupancy <span>$p^*$</span> emerges continuously as <span>$\delta$</span> falls below <span>$\lambda_M$</span> and collapses identically to zero for all <span>$\delta \ge \lambda_M$</span>. We overlay seeded stochastic Incidence Function Model trajectories (<code>simulate_ifm</code>) both safely below threshold (<span>$\delta = 0.35\,\lambda_M$</span>) and above threshold (<span>$\delta = 1.30\,\lambda_M$</span>).</p><pre><code class="language-julia hljs">deltas = collect(range(0.05 * cap.lambda_m, 1.35 * cap.lambda_m; length=40))
+w_occ = [ifm_equilibrium(mp, d).weighted_occupancy for d in deltas]
+m_occ = [ifm_equilibrium(mp, d).mean_occupancy for d in deltas]
+
+p_phase = plot(deltas ./ cap.lambda_m, w_occ;
+               xlabel=&quot;Extinction-to-colonisation ratio δ / λ_M&quot;,
+               ylabel=&quot;Equilibrium occupancy&quot;,
+               label=&quot;Area-weighted p*&quot;,
+               title=&quot;Hanski &amp; Ovaskainen (2000) persistence threshold&quot;)
+plot!(p_phase, deltas ./ cap.lambda_m, m_occ; label=&quot;Unweighted mean p*&quot;, linestyle=:dash)
+vline!(p_phase, [1.0]; color=:red, linestyle=:dot, label=&quot;Threshold δ = λ_M&quot;)
+
+# Stochastic IFM trajectories (c = 0.04; e chosen so δ/λ_M = 0.35 vs 1.30)
+c_rate = 0.04
+sim_persist = simulate_ifm(mp, c_rate, 0.35 * cap.lambda_m * c_rate; steps=80,
+                           rng=Xoshiro(2000))
+sim_extinct = simulate_ifm(mp, c_rate, 1.30 * cap.lambda_m * c_rate; steps=80,
+                           rng=Xoshiro(2001))
+
+p_sim = plot(0:80, sim_persist.area_weighted_occupancy;
+             xlabel=&quot;Time step (years)&quot;, ylabel=&quot;Area-weighted occupancy&quot;,
+             label=&quot;δ = 0.35 λ_M (persists)&quot;,
+             title=&quot;Stochastic IFM trajectories&quot;, ylims=(0, 1.05))
+plot!(p_sim, 0:80, sim_extinct.area_weighted_occupancy;
+      label=&quot;δ = 1.30 λ_M (collapses)&quot;, color=:crimson)
+hline!(p_sim, [ifm_equilibrium(mp, 0.35 * cap.lambda_m).weighted_occupancy];
+       linestyle=:dash, color=:black, label=&quot;Deterministic p* (0.35 λ_M)&quot;)
+
+png_figure(plot(p_phase, p_sim; layout=(1, 2), size=(760, 340)))</code></pre><p><img src="../02_ecology_hanski2000_metapopulation_and_cote2009_rivers_files/figure-commonmark/cell-3-output-1.png" alt/></p><h2 id="Part-2:-Dendritic-river-connectivity-and-dam-removal-(Cote-et-al.-2009)"><a class="docs-heading-anchor" href="#Part-2:-Dendritic-river-connectivity-and-dam-removal-(Cote-et-al.-2009)">Part 2: Dendritic river connectivity and dam removal (Cote et al. 2009)</a><a id="Part-2:-Dendritic-river-connectivity-and-dam-removal-(Cote-et-al.-2009)-1"></a><a class="docs-heading-anchor-permalink" href="#Part-2:-Dendritic-river-connectivity-and-dam-removal-(Cote-et-al.-2009)" title="Permalink"></a></h2><p>We now construct a 12-reach salmonid watershed draining into an estuary (<code>R1_estuary</code>) with 6 anthropogenic barriers (dams and perched culverts) of differing upstream/downstream passabilities and removal costs:</p><ul><li><code>D1_estuary_weir</code> sits just above the mouth (blocking 89% of watershed stream length from ocean-migrating diadromous fish with <span>$p^{\mathrm{up}} = 0.10$</span>!).</li><li><code>D2_mainstem_dam</code> sits mid-basin above the confluence, gating the large upper west tributaries (<code>R5</code>, <code>R6</code>, <code>R9</code>, <code>R10</code>).</li><li>Four additional tributary dams/culverts (<code>D3</code>–<code>D6</code>) further fragment upper branches.</li></ul><pre><code class="language-julia hljs">reach_names = [
+    :R1_estuary, :R2_lower_main, :R3_mid_main, :R4_east_trib,
+    :R5_west_fork, :R6_north_fork, :R7_east_upper, :R8_east_head,
+    :R9_west_headA, :R10_west_headB, :R11_north_headA, :R12_north_headB,
+]
+lengths = [11.0, 12.0, 14.0, 10.0, 13.0, 15.0, 9.0, 8.0, 11.0, 12.0, 10.0, 15.0]
+edges = [
+    (2, 1),   # e1: D1_estuary_weir
+    (3, 2),   # e2: D2_mainstem_dam
+    (4, 2),   # e3: D3_east_culvert
+    (5, 3),   # e4: D4_west_dam
+    (6, 3),   # e5: D5_north_dam
+    (7, 4),   # e6: open east channel
+    (8, 7),   # e7: D6_east_head_weir
+    (9, 5),   # e8: open
+    (10, 5),  # e9: open
+    (11, 6),  # e10: open
+    (12, 6),  # e11: open
+]
+p_up = [0.10, 0.25, 0.35, 0.15, 0.20, 1.0, 0.10, 1.0, 1.0, 1.0, 1.0]
+p_dn = [0.85, 0.90, 0.95, 0.85, 0.90, 1.0, 0.90, 1.0, 1.0, 1.0, 1.0]
+bnames = [:D1_estuary_weir, :D2_mainstem_dam, :D3_east_culvert, :D4_west_dam,
+          :D5_north_dam, :open_east, :D6_east_head_weir, :open_wA, :open_wB,
+          :open_nA, :open_nB]
+bcosts = [5.5, 4.5, 2.0, 3.0, 3.5, 0.0, 1.5, 0.0, 0.0, 0.0, 0.0]
+
+river = RiverNetwork(lengths, edges; reach_names=reach_names, outlet=:R1_estuary,
+                     passability_up=p_up, passability_down=p_dn,
+                     barrier_names=bnames, barrier_costs=bcosts)
+
+dci_d0 = dendritic_connectivity_index(river; mode=:diadromous)
+dci_p0 = dendritic_connectivity_index(river; mode=:potamodromous)
+
+bp_d = barrier_removal_priority(river; mode=:diadromous)
+bp_p = barrier_removal_priority(river; mode=:potamodromous)
+
+dam_idxs = [1, 2, 3, 4, 5, 7]
+rows_riv = [[river.barrier_names[k], river.barrier_costs[k], river.passability_up[k],
+             bp_d.marginal_gain[k], bp_p.marginal_gain[k]] for k in dam_idxs]
+
+println(&quot;Baseline river connectivity: DCI_d = &quot;, round(dci_d0; digits=2),
+        &quot;% vs DCI_p = &quot;, round(dci_p0; digits=2), &quot;%&quot;)
+md_table([&quot;Barrier&quot;, &quot;Cost (M USD)&quot;, &quot;p_up&quot;, &quot;Single ΔDCI_d (%)&quot;, &quot;Single ΔDCI_p (%)&quot;],
+         rows_riv; digits=2)</code></pre><pre><code class="nohighlight hljs">Baseline river connectivity: DCI_d = 9.34% vs DCI_p = 23.59%</code></pre><table><tr><th style="text-align: left">Barrier</th><th style="text-align: right">Cost (M USD)</th><th style="text-align: right">p_up</th><th style="text-align: right">Single ΔDCI_d (%)</th><th style="text-align: right">Single ΔDCI_p (%)</th></tr><tr><td style="text-align: left"><code>D1_estuary_weir</code></td><td style="text-align: right">5.5</td><td style="text-align: right">0.1</td><td style="text-align: right">15.92</td><td style="text-align: right">2.5</td></tr><tr><td style="text-align: left"><code>D2_mainstem_dam</code></td><td style="text-align: right">4.5</td><td style="text-align: right">0.25</td><td style="text-align: right">1.21</td><td style="text-align: right">3.98</td></tr><tr><td style="text-align: left"><code>D3_east_culvert</code></td><td style="text-align: right">2</td><td style="text-align: right">0.35</td><td style="text-align: right">0.8</td><td style="text-align: right">2.52</td></tr><tr><td style="text-align: left"><code>D4_west_dam</code></td><td style="text-align: right">3</td><td style="text-align: right">0.15</td><td style="text-align: right">0.43</td><td style="text-align: right">8.2</td></tr><tr><td style="text-align: left"><code>D5_north_dam</code></td><td style="text-align: right">3.5</td><td style="text-align: right">0.2</td><td style="text-align: right">0.45</td><td style="text-align: right">7.69</td></tr><tr><td style="text-align: left"><code>D6_east_head_weir</code></td><td style="text-align: right">1.5</td><td style="text-align: right">0.1</td><td style="text-align: right">0.15</td><td style="text-align: right">1.87</td></tr></table><p>Cote et al. (2009)’s core finding jumps straight off the page:</p><ul><li>Baseline <strong>diadromous</strong> connectivity <span>$\mathrm{DCI}_d$</span> (<code>9.34%</code>) is severely depressed relative to <strong>potamodromous</strong> connectivity <span>$\mathrm{DCI}_p$</span> (<code>23.59%</code>) because <code>D1_estuary_weir</code> chokes ocean access to the entire basin.</li><li>Removing <code>D4_west_dam</code> or <code>D5_north_dam</code> alone produces tiny single-barrier <span>$\Delta\mathrm{DCI}_d$</span> (<code>0.43%</code>–<code>0.45%</code>) because fish are still blocked downstream by <code>D1</code> and <code>D2</code>!</li><li>Under a restoration budget sweep, exact combinatorial optimisation unlocks these upstream dams <strong>jointly</strong> with <code>D1_estuary_weir</code> and <code>D2_mainstem_dam</code>:</li></ul><pre><code class="language-julia hljs">budgets = collect(0.0:1.5:20.0)
+dci_exact = [barrier_removal_priority(river; mode=:diadromous, budget=b,
+                                      method=:exact).achieved_dci for b in budgets]
+dci_greedy = [barrier_removal_priority(river; mode=:diadromous, budget=b,
+                                       method=:greedy).achieved_dci for b in budgets]
+dci_potam = [barrier_removal_priority(river; mode=:potamodromous, budget=b,
+                                      method=:exact).achieved_dci for b in budgets]
+
+plt_bud = plot(budgets, dci_exact; xlabel=&quot;Barrier removal budget (\$M)&quot;,
+               ylabel=&quot;Achieved DCI (%)&quot;, label=&quot;Diadromous (exact optimal)&quot;,
+               title=&quot;Dendritic barrier-removal Pareto curves (Cote et al. 2009)&quot;,
+               ylims=(0, 104))
+plot!(plt_bud, budgets, dci_greedy; label=&quot;Diadromous (sequential greedy)&quot;,
+      linestyle=:dash)
+plot!(plt_bud, budgets, dci_potam; label=&quot;Potamodromous (exact optimal)&quot;,
+      linestyle=:dot)
+png_figure(plt_bud)</code></pre><p><img src="../02_ecology_hanski2000_metapopulation_and_cote2009_rivers_files/figure-commonmark/cell-5-output-1.png" alt/></p><h2 id="Part-3:-Live-wiring-into-ConservationPlanning.jl-and-DecisionAnalysis.jl"><a class="docs-heading-anchor" href="#Part-3:-Live-wiring-into-ConservationPlanning.jl-and-DecisionAnalysis.jl">Part 3: Live wiring into <code>ConservationPlanning.jl</code> and <code>DecisionAnalysis.jl</code></a><a id="Part-3:-Live-wiring-into-ConservationPlanning.jl-and-DecisionAnalysis.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Part-3:-Live-wiring-into-ConservationPlanning.jl-and-DecisionAnalysis.jl" title="Permalink"></a></h2><h3 id="Upstream-watershed-reserve-design-via-ConservationPlanning.jl"><a class="docs-heading-anchor" href="#Upstream-watershed-reserve-design-via-ConservationPlanning.jl">Upstream watershed reserve design via <code>ConservationPlanning.jl</code></a><a id="Upstream-watershed-reserve-design-via-ConservationPlanning.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Upstream-watershed-reserve-design-via-ConservationPlanning.jl" title="Permalink"></a></h3><p>Freshwater conservation planning requires protecting <strong>upstream catchments</strong> of any selected downstream reach so sediment, thermal, and migratory regimes remain intact (Hermoso et al. 2011). <code>as_connectivity_penalty(prob, river; ...)</code> passes the exact asymmetric upstream-to-downstream matrix from <code>LandscapeConnectivity.jl</code> directly into a <code>ConservationPlanning.ConservationProblem</code> solved to global MILP optimality with <code>HiGHS</code>:</p><pre><code class="language-julia hljs">reach_costs = [14.0, 11.0, 10.0, 9.0, 8.5, 9.5, 7.5, 6.0, 7.0, 8.0, 7.5, 9.0]
+# Representation of 3 aquatic conservation features: salmon spawning, lamprey, stonefly
+rep = [
+    0.45 0.60 0.10;  # R1_estuary
+    0.50 0.55 0.20;  # R2_lower_main
+    0.65 0.45 0.35;  # R3_mid_main
+    0.40 0.50 0.40;  # R4_east_trib
+    0.80 0.30 0.55;  # R5_west_fork
+    0.85 0.25 0.60;  # R6_north_fork
+    0.35 0.40 0.50;  # R7_east_upper
+    0.20 0.25 0.70;  # R8_east_head
+    0.75 0.15 0.80;  # R9_west_headA
+    0.70 0.20 0.75;  # R10_west_headB
+    0.60 0.15 0.85;  # R11_north_headA
+    0.90 0.20 0.70;  # R12_north_headB
+]
+
+cp_base = ConservationProblem(reach_costs, rep;
+                              unit_names=river.reach_names,
+                              feature_names=[:salmon, :lamprey, :stonefly],
+                              targets=RelativeTarget(0.45))
+
+cp_unconn = solve_plan(cp_base, MinSetObjective(); optimizer=HiGHS.Optimizer)
+cp_conn_prob = as_connectivity_penalty(cp_base, river; penalty=12.0, decay=0.0,
+                                       transitive=true, use_passability=true)
+cp_conn = solve_plan(cp_conn_prob, MinSetObjective(); optimizer=HiGHS.Optimizer)
+
+# Evaluate the unconnected plan&#39;s river connectivity penalty on the same matrix
+W_riv = as_connectivity_penalty(river; decay=0.0, transitive=true, use_passability=true)
+unconn_pen = connectivity_penalty_value(cp_conn_prob, cp_unconn.selected)
+
+sel_unconn = [river.reach_names[i] for i in 1:12 if cp_unconn.selected[i] &gt; 0.5]
+sel_conn = [river.reach_names[i] for i in 1:12 if cp_conn.selected[i] &gt; 0.5]
+
+md_table([&quot;Reserve plan&quot;, &quot;Selected reaches&quot;, &quot;Acquisition cost (M USD)&quot;,
+          &quot;River penalty (unweighted)&quot;, &quot;Targets met&quot;],
+         [[&quot;Unconnected MILP (λ_c = 0)&quot;, length(sel_unconn), cp_unconn.cost,
+           unconn_pen, all(cp_unconn.targets_met)],
+          [&quot;River-connected MILP (λ_c = 12)&quot;, length(sel_conn), cp_conn.cost,
+           cp_conn.connectivity_penalty, all(cp_conn.targets_met)]]; digits=2)</code></pre><table><tr><th style="text-align: left">Reserve plan</th><th style="text-align: right">Selected reaches</th><th style="text-align: right">Acquisition cost (M USD)</th><th style="text-align: right">River penalty (unweighted)</th><th style="text-align: right">Targets met</th></tr><tr><td style="text-align: left">Unconnected MILP (λ_c = 0)</td><td style="text-align: right">6</td><td style="text-align: right">47</td><td style="text-align: right">1</td><td style="text-align: right">yes</td></tr><tr><td style="text-align: left">River-connected MILP (λ_c = 12)</td><td style="text-align: right">7</td><td style="text-align: right">53.5</td><td style="text-align: right">0</td><td style="text-align: right">yes</td></tr></table><h3 id="Dam-removal-choice-under-flow-uncertainty-via-DecisionAnalysis.jl"><a class="docs-heading-anchor" href="#Dam-removal-choice-under-flow-uncertainty-via-DecisionAnalysis.jl">Dam-removal choice under flow uncertainty via <code>DecisionAnalysis.jl</code></a><a id="Dam-removal-choice-under-flow-uncertainty-via-DecisionAnalysis.jl-1"></a><a class="docs-heading-anchor-permalink" href="#Dam-removal-choice-under-flow-uncertainty-via-DecisionAnalysis.jl" title="Permalink"></a></h3><p>Finally, suppose river discharge regimes are uncertain across three hydrological climate states (<code>:drought</code>, <code>:baseline</code>, <code>:high_flow</code>) that scale barrier passability by <code>0.45×</code>, <code>1.0×</code>, and <code>1.6×</code> (prior belief <code>[0.35, 0.45, 0.20]</code>). We evaluate four candidate dam-removal portfolios within a 10M USD capital envelope using <code>connectivity_decision_problem</code> (net utility = <span>$\mathrm{DCI}_d - 2.6 \times \text{cost}$</span>):</p><pre><code class="language-julia hljs">actions_dam = [
+    :status_quo =&gt; no_intervention,
+    :remove_estuary =&gt; BarrierRemovalAction(:remove_estuary, [:D1_estuary_weir]),
+    :remove_estuary_east =&gt; BarrierRemovalAction(:remove_estuary_east,
+                                                 [:D1_estuary_weir, :D3_east_culvert]),
+    :remove_mainstem_pair =&gt; BarrierRemovalAction(:remove_mainstem_pair,
+                                                  [:D1_estuary_weir, :D2_mainstem_dam]),
+]
+
+hydro_scenarios = [
+    :drought =&gt; (; passability_scale=0.45),
+    :baseline =&gt; (; passability_scale=1.00),
+    :high_flow =&gt; (; passability_scale=1.60),
+]
+
+dp_riv = connectivity_decision_problem(river, actions_dam, hydro_scenarios;
+                                       weights=[0.35, 0.45, 0.20],
+                                       cost_weight=2.6,
+                                       baseline=:status_quo,
+                                       mode=:diadromous)
+
+meu = decide(dp_riv, MaxExpectedUtility())
+mmr = decide(dp_riv, MinimaxRegret())
+maximin = decide(dp_riv, Maximin())
+evpi_val = evpi(dp_riv)
+
+rows_da = [[a, meu.scores[i], mmr.scores[i], maximin.scores[i]]
+           for (i, a) in enumerate(action_labels(dp_riv.payoff))]
+
+println(&quot;MaxExpectedUtility choice = &quot;, first_choice(meu),
+        &quot; | MinimaxRegret choice = &quot;, first_choice(mmr),
+        &quot; | EVPI = &quot;, round(evpi_val; digits=3))
+
+md_table([&quot;Portfolio&quot;, &quot;Expected net utility&quot;, &quot;Max Savage regret&quot;,
+          &quot;Worst-case utility&quot;], rows_da; digits=2)</code></pre><pre><code class="nohighlight hljs">MaxExpectedUtility choice = remove_estuary_east | MinimaxRegret choice = remove_estuary_east | EVPI = 1.21</code></pre><table><tr><th style="text-align: left">Portfolio</th><th style="text-align: right">Expected net utility</th><th style="text-align: right">Max Savage regret</th><th style="text-align: right">Worst-case utility</th></tr><tr><td style="text-align: left"><code>status_quo</code></td><td style="text-align: right">9.44</td><td style="text-align: right">11.71</td><td style="text-align: right">8.02</td></tr><tr><td style="text-align: left"><code>remove_estuary</code></td><td style="text-align: right">10.12</td><td style="text-align: right">4.83</td><td style="text-align: right">3.19</td></tr><tr><td style="text-align: left"><code>remove_estuary_east</code></td><td style="text-align: right">13.19</td><td style="text-align: right">2.31</td><td style="text-align: right">5.89</td></tr><tr><td style="text-align: left"><code>remove_mainstem_pair</code></td><td style="text-align: right">11.51</td><td style="text-align: right">6.18</td><td style="text-align: right">1.85</td></tr></table><h2 id="Summary"><a class="docs-heading-anchor" href="#Summary">Summary</a><a id="Summary-1"></a><a class="docs-heading-anchor-permalink" href="#Summary" title="Permalink"></a></h2><ul><li><strong>Metapopulation capacity (Hanski &amp; Ovaskainen 2000)</strong>: <code>metapopulation_capacity</code>, <code>ifm_equilibrium</code>, and <code>simulate_ifm</code> recover the exact transcritical persistence threshold <span>$\lambda_M = \delta$</span> and bridge directly into <code>ResilienceCore.ProjectionMatrix</code>.</li><li><strong>Dendritic river connectivity (Cote et al. 2009)</strong>: <code>dendritic_connectivity_index</code> and <code>barrier_removal_priority</code> separate diadromous and potamodromous restoration needs and wire straight into <code>ConservationPlanning.jl</code> (<code>as_connectivity_penalty</code>) and <code>DecisionAnalysis.jl</code> (<code>connectivity_decision_problem</code>).</li></ul></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../01_ecology_mcrae2008_circuit_and_saura2007_dpc/">« Circuit-theory pinch-points (McRae et al. 2008) and stepping-stone habitat availability (Saura &amp; Pascual-Hortal 2007; Saura &amp; Rubio 2010)</a><a class="docs-footer-nextpage" href="../03_ecology_fragstats_and_avgar2016_issf/">FRAGSTATS fragmentation gradients (McGarigal et al. 2012) and integrated Step-Selection Functions (Avgar et al. 2016) »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 2 December 2026 21:41">Wednesday 2 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
