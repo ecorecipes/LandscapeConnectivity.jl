@@ -18,6 +18,7 @@ using Tables
     using EcologicalDistributionModels: EcologicalDistributionModels
     using HiGHS: HiGHS
     using JSON: JSON
+    using Rasters: Rasters
     using ResilienceCore: ResilienceCore
 
     include("test_resistance_circuit.jl")

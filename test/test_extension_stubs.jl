@@ -45,4 +45,26 @@
     @test err4.fn === :resistance_coarsening_bound
     @test err4.pkg === :ResilienceCore
     @test occursin("ResilienceCore", sprint(showerror, err4))
+
+    err5 = try
+        resistance_surface_from_raster(nothing)
+        nothing
+    catch e
+        e
+    end
+    @test err5 isa MissingConnectivityExtensionError
+    @test err5.fn === :resistance_surface_from_raster
+    @test err5.pkg === :Rasters
+    @test occursin("Rasters", sprint(showerror, err5))
+
+    err6 = try
+        resistance_surface_to_raster(surf)
+        nothing
+    catch e
+        e
+    end
+    @test err6 isa MissingConnectivityExtensionError
+    @test err6.fn === :resistance_surface_to_raster
+    @test err6.pkg === :Rasters
+    @test occursin("Rasters", sprint(showerror, err6))
 end

@@ -46,4 +46,5 @@ boundary_nodes
 open_network_from_surface
 schur_complement_network
 glue_resistance_networks
+resistance_to_migration_matrix
 ```

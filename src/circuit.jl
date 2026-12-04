@@ -989,3 +989,166 @@ function glue_resistance_networks(
         terminals = new_terms
     )
 end
+
+# ------------------------------------------------------------------------------
+# Resistance-to-Migration Markov Dispersal Matrices
+# ------------------------------------------------------------------------------
+
+"""
+    resistance_to_migration_matrix(R_mat::AbstractMatrix{<:Real};
+                                   alpha::Real = 1.0,
+                                   stay_min::Real = 0.0,
+                                   orientation::Symbol = :column) -> Matrix{Float64}
+    resistance_to_migration_matrix(surf::ResistanceSurface, nodes::AbstractVector;
+                                   alpha::Real = 1.0, stay_min::Real = 0.0,
+                                   orientation::Symbol = :column,
+                                   directions::Int = 8, combine::Symbol = :harmonic) -> Matrix{Float64}
+    resistance_to_migration_matrix(net::OpenResistanceNetwork,
+                                   nodes::AbstractVector = boundary_nodes(net);
+                                   alpha::Real = 1.0, stay_min::Real = 0.0,
+                                   orientation::Symbol = :column) -> Matrix{Float64}
+
+Convert a `d × d` nonnegative pairwise effective-resistance (or least-cost distance) matrix
+`R_mat` (with `Inf` permitted for disconnected patch pairs) into an exact stochastic Markov
+dispersal matrix `M` using an exponential off-diagonal dispersal kernel `w = exp(-α R)`
+and minimum philopatry (self-retention) floor `stay_min ∈ [0, 1]`.
+
+For each source deme `k` with off-diagonal kernel weights `w_l = exp(-α R_lk)` (`0` when
+`R_lk == Inf`) and total off-diagonal affinity `s_k = ∑_{l ≠ k} w_l`:
+- If `s_k == 0`, the deme is completely isolated: `M[k, k] = 1.0` and all off-diagonal
+  entries for source `k` are `0.0`.
+- Otherwise, total emigration probability is `m_k = (1 - stay_min) * s_k / (s_k + 1)`, so
+  self-retention is `M[k, k] = 1 - m_k ≥ stay_min` (reducing smoothly to `1 / (s_k + 1)`
+  when `stay_min = 0` and to `1.0` as `R → ∞`), and off-diagonal dispersal probabilities
+  are `m_k * w_l / s_k = (1 - stay_min) * w_l / (s_k + 1)`.
+
+Keywords:
+- `alpha::Real = 1.0`: nonnegative resistance decay rate (`α ≥ 0`).
+- `stay_min::Real = 0.0`: minimum diagonal self-retention probability in `[0, 1]`.
+- `orientation::Symbol = :column`:
+  - `:column` (default): column-stochastic forward dispersal matrix (`sum(M[:, j]) == 1.0`,
+    `M[i, j]` is movement from `j` to `i`, matching `ProjectionModels` and
+    `AdaptiveManagement`).
+  - `:row`: row-stochastic migration matrix (`sum(M[i, :]) == 1.0`, `M[i, j]` is movement
+    between `i` and `j`, matching backward migration matrices in `EffectivePopulationSize`).
+
+Convenience overloads compute [`pairwise_resistance_matrix`](@ref) directly from a
+[`ResistanceSurface`](@ref) or an [`OpenResistanceNetwork`](@ref) before converting.
+"""
+function resistance_to_migration_matrix(
+        R_mat::AbstractMatrix{<:Real};
+        alpha::Real = 1.0,
+        stay_min::Real = 0.0,
+        orientation::Symbol = :column
+    )
+    d, m = size(R_mat)
+    (d >= 1 && d == m) ||
+        throw(
+        ResistanceDomainError(
+            :R_mat, size(R_mat),
+            "R_mat must be a non-empty square matrix, got size $(size(R_mat))"
+        )
+    )
+    af = Float64(alpha)
+    (isfinite(af) && af >= 0.0) ||
+        throw(ArgumentError("alpha must be finite and nonnegative, got $alpha"))
+    sm = Float64(stay_min)
+    (isfinite(sm) && 0.0 <= sm <= 1.0) ||
+        throw(ArgumentError("stay_min must lie in [0, 1], got $stay_min"))
+    orientation in (:column, :row) ||
+        throw(ArgumentError("orientation must be :column or :row, got :$orientation"))
+
+    @inbounds for j in 1:d, i in 1:d
+        v = Float64(R_mat[i, j])
+        if isnan(v) || v < 0.0
+            throw(
+                ResistanceDomainError(
+                    :R_mat, v,
+                    "R_mat[$i, $j] must lie in [0, Inf], got $v"
+                )
+            )
+        end
+    end
+
+    M = zeros(Float64, d, d)
+    raw = Vector{Float64}(undef, d)
+    if orientation === :column
+        @inbounds for src in 1:d
+            s = 0.0
+            for dst in 1:d
+                if dst == src
+                    raw[dst] = 0.0
+                else
+                    r = Float64(R_mat[src, dst])
+                    w = isfinite(r) ? exp(-af * r) : 0.0
+                    raw[dst] = w
+                    s += w
+                end
+            end
+            if s <= 0.0 || sm == 1.0
+                M[src, src] = 1.0
+            else
+                m_tot = (1.0 - sm) * (s / (s + 1.0))
+                M[src, src] = 1.0 - m_tot
+                scale = m_tot / s
+                for dst in 1:d
+                    dst == src && continue
+                    M[dst, src] = raw[dst] * scale
+                end
+            end
+        end
+    else
+        @inbounds for src in 1:d
+            s = 0.0
+            for dst in 1:d
+                if dst == src
+                    raw[dst] = 0.0
+                else
+                    r = Float64(R_mat[src, dst])
+                    w = isfinite(r) ? exp(-af * r) : 0.0
+                    raw[dst] = w
+                    s += w
+                end
+            end
+            if s <= 0.0 || sm == 1.0
+                M[src, src] = 1.0
+            else
+                m_tot = (1.0 - sm) * (s / (s + 1.0))
+                M[src, src] = 1.0 - m_tot
+                scale = m_tot / s
+                for dst in 1:d
+                    dst == src && continue
+                    M[src, dst] = raw[dst] * scale
+                end
+            end
+        end
+    end
+    return M
+end
+
+function resistance_to_migration_matrix(
+        surf::ResistanceSurface,
+        nodes::AbstractVector;
+        alpha::Real = 1.0,
+        stay_min::Real = 0.0,
+        orientation::Symbol = :column,
+        directions::Int = 8,
+        combine::Symbol = :harmonic
+    )
+    R_mat = pairwise_resistance_matrix(surf, nodes; directions, combine)
+    return resistance_to_migration_matrix(R_mat; alpha, stay_min, orientation)
+end
+
+function resistance_to_migration_matrix(
+        net::OpenResistanceNetwork,
+        nodes::AbstractVector{<:Integer} = begin
+            bn = boundary_nodes(net)
+            isempty(bn) ? collect(1:length(net.node_names)) : bn
+        end;
+        alpha::Real = 1.0,
+        stay_min::Real = 0.0,
+        orientation::Symbol = :column
+    )
+    R_mat = pairwise_resistance_matrix(net.conductance, nodes)
+    return resistance_to_migration_matrix(R_mat; alpha, stay_min, orientation)
+end

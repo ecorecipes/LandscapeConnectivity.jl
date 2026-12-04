@@ -622,6 +622,63 @@ function resistance_coarsening_bound(args...; kwargs...)
     return ext._resistance_coarsening_bound(args...; kwargs...)
 end
 
+"""
+    resistance_surface_from_raster(r; orientation = :south_up,
+                                   crs = nothing,
+                                   missing_as_barrier = true) -> ResistanceSurface
+
+Convert a 2D `Rasters.AbstractRaster` carrying `X` and `Y` dimensions into an immutable
+[`ResistanceSurface`](@ref), preserving cell spacing, lower-left spatial origin, CRS, and
+physical North–South alignment under the requested `orientation` (`:south_up` or
+`:north_up`).
+
+When `missing_as_barrier = true` (default), `missing`, `missingval`, and `NaN` cells are
+mapped to impassable `Inf` barriers.
+
+Requires `using Rasters` (extension `LandscapeConnectivityRastersExt`).
+"""
+function resistance_surface_from_raster(args...; kwargs...)
+    ext = Base.get_extension(
+        LandscapeConnectivity,
+        :LandscapeConnectivityRastersExt
+    )
+    ext === nothing &&
+        throw(
+        MissingConnectivityExtensionError(
+            :resistance_surface_from_raster,
+            :Rasters
+        )
+    )
+    return ext._resistance_surface_from_raster(args...; kwargs...)
+end
+
+"""
+    resistance_surface_to_raster(surf::ResistanceSurface;
+                                 name = :resistance,
+                                 barrier_as_nan = false) -> Rasters.Raster
+
+Convert a [`ResistanceSurface`](@ref) into a 2D `Rasters.Raster` with strictly ascending
+`X` and `Y` cell-centre coordinates, honouring `EcologicalInterfaces.spatial_orientation(surf)`
+so that physical North and South remain aligned (automatically reversing rows when
+`surf.orientation === :north_up`).
+
+Requires `using Rasters` (extension `LandscapeConnectivityRastersExt`).
+"""
+function resistance_surface_to_raster(args...; kwargs...)
+    ext = Base.get_extension(
+        LandscapeConnectivity,
+        :LandscapeConnectivityRastersExt
+    )
+    ext === nothing &&
+        throw(
+        MissingConnectivityExtensionError(
+            :resistance_surface_to_raster,
+            :Rasters
+        )
+    )
+    return ext._resistance_surface_to_raster(args...; kwargs...)
+end
+
 # ==============================================================================
 # 4. Tables.jl Interfaces
 # ==============================================================================

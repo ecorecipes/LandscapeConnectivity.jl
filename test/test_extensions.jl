@@ -250,4 +250,76 @@
     @test spatial_orientation(rs_int) === :south_up
     @test isapprox(rs_int.resistance[5, 1], 1.0; atol = 1.0e-12)
     @test isapprox(rs_int.resistance[1, 1], 20.0; atol = 1.0e-12)
+
+    # ------------------------------------------------------------------
+    # 6. Extension 5: Rasters (LandscapeConnectivityRastersExt)
+    # ------------------------------------------------------------------
+    # South-up ResistanceSurface round-trip with barriers and EPSG CRS
+    R_raw = Float64[
+        1.0 2.0 3.0 4.0;
+        5.0 Inf 7.0 8.0;
+        9.0 10.0 11.0 12.0
+    ]
+    surf_su = ResistanceSurface(
+        R_raw; dx = 25.0, dy = 50.0, origin = (100.0, 200.0),
+        crs = "EPSG:32613", orientation = :south_up
+    )
+    ras_su = resistance_surface_to_raster(surf_su)
+    @test ras_su isa Rasters.AbstractRaster
+    @test size(ras_su) == (4, 3)  # (X, Y)
+    @test isinf(ras_su[2, 2])
+    surf_su_rt = resistance_surface_from_raster(ras_su; orientation = :south_up)
+    @test surf_su_rt == surf_su
+    @test spatial_orientation(surf_su_rt) === :south_up
+    @test spatial_crs(surf_su_rt) == "EPSG:32613"
+    @test isapprox(spatial_extent(surf_su_rt).xmin, 100.0; atol = 1.0e-12)
+    @test isapprox(spatial_extent(surf_su_rt).ymin, 200.0; atol = 1.0e-12)
+
+    # North-up ResistanceSurface round-trip preserves physical North at row 1 (highest Y)
+    surf_nu = ResistanceSurface(
+        R_raw; dx = 25.0, dy = 50.0, origin = (100.0, 200.0),
+        crs = "EPSG:32613", orientation = :north_up
+    )
+    ras_nu = resistance_surface_to_raster(surf_nu)
+    # Row 1 of surf_nu is North (highest Y = index 3 in ascending Y)
+    @test ras_nu[1, 3] == R_raw[1, 1]
+    @test ras_nu[4, 1] == R_raw[3, 4]
+    surf_nu_rt = resistance_surface_from_raster(ras_nu; orientation = :north_up)
+    @test surf_nu_rt == surf_nu
+    @test spatial_orientation(surf_nu_rt) === :north_up
+    # Reading ras_nu as :south_up matches reorient_surface(surf_nu, :south_up)
+    @test resistance_surface_from_raster(ras_nu; orientation = :south_up) ==
+        reorient_surface(surf_nu, :south_up)
+
+    # Descending-Y (GeoTIFF-style) Raster input aligns identically without silent inversion
+    xs_r = range(112.5; step = 25.0, length = 4)
+    ys_desc = range(325.0; step = -50.0, length = 3)
+    ras_desc = Rasters.Raster(
+        permutedims(R_raw, (2, 1)), (Rasters.X(xs_r), Rasters.Y(ys_desc));
+        crs = Rasters.EPSG(32613)
+    )
+    @test resistance_surface_from_raster(ras_desc; orientation = :north_up) == surf_nu
+    @test resistance_surface_from_raster(ras_desc; orientation = :south_up) ==
+        reorient_surface(surf_nu, :south_up)
+
+    # Square (Y, X)-ordered Raster (nx == ny) does not silently transpose!
+    M_sq = Float64[1.0 2.0 3.0; 4.0 5.0 6.0; 7.0 8.0 9.0]
+    ras_yx = Rasters.Raster(
+        M_sq, (Rasters.Y(range(5.0; step = 10.0, length = 3)), Rasters.X(range(5.0; step = 10.0, length = 3)))
+    )
+    surf_sq = resistance_surface_from_raster(ras_yx; orientation = :south_up)
+    @test surf_sq.resistance == M_sq
+
+    # Missing / NaN barrier conversion
+    M_miss = Union{Missing, Float64}[1.0 missing; 3.0 NaN]
+    ras_miss = Rasters.Raster(
+        M_miss, (Rasters.X([0.5, 1.5]), Rasters.Y([0.5, 1.5]))
+    )
+    surf_miss = resistance_surface_from_raster(ras_miss; orientation = :south_up)
+    @test isinf(surf_miss.resistance[2, 1])  # (x=1, y=2) -> row=2, col=1
+    @test isinf(surf_miss.resistance[2, 2])
+    @test_throws ResistanceDomainError resistance_surface_from_raster(
+        ras_miss; orientation = :south_up, missing_as_barrier = false
+    )
+    @test_throws ArgumentError resistance_surface_from_raster(ras_su; orientation = :bad)
 end

@@ -34,8 +34,8 @@ Provides:
   [`sample_available_steps`](@ref).
 - **Ecosystem adapters & weak-dependency extensions**:
   [`ConnectivityManagementProblem`](@ref) implementing `EcologicalInterfaces`, plus
-  optional extensions for `ResilienceCore`, `DecisionAnalysis`, `ConservationPlanning`, and
-  `EcologicalDistributionModels`.
+  optional extensions for `ResilienceCore`, `DecisionAnalysis`, `ConservationPlanning`,
+  `EcologicalDistributionModels`, and `Rasters`.
 """
 module LandscapeConnectivity
 
@@ -73,7 +73,7 @@ export graph_laplacian, effective_resistance, pairwise_resistance_matrix
 export commute_distance, pairwise_commute_matrix
 export current_density_map, omnidirectional_current_map
 export boundary_nodes, open_network_from_surface, schur_complement_network,
-    glue_resistance_networks
+    glue_resistance_networks, resistance_to_migration_matrix
 
 # Habitat availability indices (Saura & Pascual-Hortal 2007; Saura & Rubio 2010)
 export HabitatNetwork, PatchImportance
@@ -103,7 +103,8 @@ export fit_issf, rss, log_rss, simulate_movement, sample_available_steps
 export BarrierRemovalAction, CorridorRestorationAction, PatchProtectionAction,
     ConnectivityManagementProblem
 export connectivity_decision_problem, as_connectivity_penalty, resistance_from_sdm,
-    resistance_coarsening_bound
+    resistance_coarsening_bound, resistance_surface_from_raster,
+    resistance_surface_to_raster
 
 include("errors.jl")
 include("resistance.jl")

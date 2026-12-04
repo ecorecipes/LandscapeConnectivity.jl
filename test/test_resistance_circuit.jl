@@ -243,6 +243,76 @@
         pairwise_resistance_matrix(net_north.conductance, bn_n); atol = 1.0e-12
     )
 
+    # Resistance-to-migration Markov dispersal matrix
+    R_demes = Float64[
+        0.0 1.2 2.5 Inf;
+        1.2 0.0 1.8 Inf;
+        2.5 1.8 0.0 Inf;
+        Inf Inf Inf 0.0
+    ]
+    M_col = resistance_to_migration_matrix(R_demes; alpha = 0.8, stay_min = 0.72)
+    @test size(M_col) == (4, 4)
+    @test all(>=(0.0), M_col)
+    # Column-stochastic default (ProjectionModels / AdaptiveManagement convention)
+    for j in 1:4
+        @test isapprox(sum(M_col[:, j]), 1.0; atol = 1.0e-12)
+        @test M_col[j, j] >= 0.72 - 1.0e-12
+    end
+    # Isolated deme 4 has pure self-retention and zero off-diagonal exchange
+    @test M_col[4, 4] == 1.0
+    @test all(iszero, M_col[1:3, 4])
+    @test all(iszero, M_col[4, 1:3])
+    # Closer pair (1, 2) receives higher migration than farther pair (1, 3)
+    @test M_col[2, 1] > M_col[3, 1] > 0.0
+
+    # Row-stochastic orientation reproduces exact transpose for symmetric R_mat
+    M_row = resistance_to_migration_matrix(
+        R_demes; alpha = 0.8, stay_min = 0.72, orientation = :row
+    )
+    for i in 1:4
+        @test isapprox(sum(M_row[i, :]), 1.0; atol = 1.0e-12)
+        @test M_row[i, i] >= 0.72 - 1.0e-12
+    end
+    @test isapprox(M_row, transpose(M_col); atol = 1.0e-14)
+
+    # Exact closed-form check at stay_min = 0.0 and monotonicity in alpha / stay_min
+    M_zero = resistance_to_migration_matrix(R_demes[1:3, 1:3]; alpha = 1.0, stay_min = 0.0)
+    w12 = exp(-1.2)
+    w13 = exp(-2.5)
+    s1 = w12 + w13
+    @test isapprox(M_zero[1, 1], 1.0 / (s1 + 1.0); atol = 1.0e-14)
+    @test isapprox(M_zero[2, 1], w12 / (s1 + 1.0); atol = 1.0e-14)
+    @test isapprox(M_zero[3, 1], w13 / (s1 + 1.0); atol = 1.0e-14)
+
+    M_steep = resistance_to_migration_matrix(R_demes[1:3, 1:3]; alpha = 2.0, stay_min = 0.0)
+    @test all(diag(M_steep) .> diag(M_zero))
+    M_stay1 = resistance_to_migration_matrix(R_demes; alpha = 0.5, stay_min = 1.0)
+    @test M_stay1 == Matrix{Float64}(I, 4, 4)
+
+    # Overloads taking ResistanceSurface and OpenResistanceNetwork
+    nodes_surf = [(1, 1), (1, 3), (3, 3)]
+    M_surf = resistance_to_migration_matrix(
+        surf, nodes_surf; alpha = 0.5, stay_min = 0.3, directions = 8
+    )
+    R_surf_nodes = pairwise_resistance_matrix(surf, nodes_surf; directions = 8)
+    @test isapprox(
+        M_surf,
+        resistance_to_migration_matrix(R_surf_nodes; alpha = 0.5, stay_min = 0.3);
+        atol = 1.0e-14
+    )
+    M_net = resistance_to_migration_matrix(net; alpha = 0.5, stay_min = 0.2)
+    bn_net = boundary_nodes(net)
+    @test size(M_net) == (length(bn_net), length(bn_net))
+    @test all(isapprox(sum(M_net[:, j]), 1.0; atol = 1.0e-12) for j in axes(M_net, 2))
+
+    # Validation errors for resistance_to_migration_matrix
+    @test_throws ResistanceDomainError resistance_to_migration_matrix(ones(2, 3))
+    @test_throws ResistanceDomainError resistance_to_migration_matrix([0.0 -1.0; -1.0 0.0])
+    @test_throws ResistanceDomainError resistance_to_migration_matrix([0.0 NaN; NaN 0.0])
+    @test_throws ArgumentError resistance_to_migration_matrix(R_demes; alpha = -0.1)
+    @test_throws ArgumentError resistance_to_migration_matrix(R_demes; stay_min = 1.2)
+    @test_throws ArgumentError resistance_to_migration_matrix(R_demes; orientation = :diag)
+
     # Pretty show checks (no errors, <= 80 chars descriptive output)
     @test occursin("ResistanceSurface", sprint(show, MIME("text/plain"), surf))
     @test occursin("CurrentMap", sprint(show, MIME("text/plain"), cmap))

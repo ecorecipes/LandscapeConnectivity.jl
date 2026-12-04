@@ -20,6 +20,8 @@ connectivity_decision_problem
 as_connectivity_penalty
 resistance_from_sdm
 resistance_coarsening_bound
+resistance_surface_from_raster
+resistance_surface_to_raster
 ```
 
 ## Typed Exception Hierarchy
