@@ -25,6 +25,7 @@ using Tables
     include("test_habitat_rivers.jl")
     include("test_fragstats.jl")
     include("test_metapop_movement.jl")
+    include("test_p2_gaps.jl")
     include("test_extensions.jl")
     include("test_algebraic_laws.jl")
     include("test_validation.jl")

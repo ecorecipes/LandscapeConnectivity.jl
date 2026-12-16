@@ -494,3 +494,424 @@ function simulate_ifm(
 
     return IFMSimulation(hist, frac_occ, area_occ, count(cur) == 0, cf, ef)
 end
+
+# ------------------------------------------------------------------------------
+# Loreau & de Mazancourt (2008) Synchrony, Portfolio Spatial Insurance &
+# Dispersal Rescue-Window Diagnostics
+# ------------------------------------------------------------------------------
+
+function _orient_patch_matrix(X::AbstractMatrix{<:Real}, dims::Int)
+    dims in (1, 2) || throw(ArgumentError("dims must be 1 (time × patches) or 2 (patches × time), got $dims"))
+    M = dims == 1 ? Matrix{Float64}(X) : Matrix{Float64}(transpose(X))
+    T, n = size(M)
+    T >= 2 || throw(ArgumentError("need at least 2 time steps to compute temporal variance, got $T"))
+    n >= 1 || throw(ArgumentError("need at least 1 patch/species column, got $n"))
+    all(isfinite, M) || throw(ArgumentError("trajectory matrix X must contain only finite values"))
+    return M
+end
+
+function _apply_patch_weights(M::Matrix{Float64}, weights)
+    weights === nothing && return M
+    n = size(M, 2)
+    length(weights) == n ||
+        throw(DimensionMismatch("weights length ($(length(weights))) must match number of patches ($n)"))
+    w = Float64[Float64(x) for x in weights]
+    all(x -> isfinite(x) && x >= 0.0, w) ||
+        throw(ArgumentError("weights must be finite and nonnegative"))
+    any(>(0.0), w) || throw(ArgumentError("at least one weight must be positive"))
+    out = similar(M)
+    @inbounds for j in 1:n
+        wj = w[j]
+        for t in axes(M, 1)
+            out[t, j] = wj * M[t, j]
+        end
+    end
+    return out
+end
+
+"""
+    loreau_synchrony(X::AbstractMatrix{<:Real}; dims::Int = 1, weights = nothing) -> Float64
+
+Compute the Loreau & de Mazancourt (2008, *Am. Nat.* 172:E48–E66) community/metapopulation
+synchrony index
+
+```math
+\\varphi = \\frac{\\sigma_T^2}{\\left(\\sum_{i=1}^{n} \\sigma_i\\right)^2} \\in [0, 1],
+```
+
+where ``X_T(t) = \\sum_i w_i X_i(t)`` is the aggregate (regional/community) trajectory,
+``\\sigma_T^2 = \\operatorname{Var}(X_T)``, and ``\\sigma_i = \\sqrt{\\operatorname{Var}(w_i X_i)}``.
+
+By default (`dims = 1`), rows of `X` are time steps (`T ≥ 2`) and columns are patches or
+species (`n ≥ 1`); pass `dims = 2` if rows are patches and columns are time steps.
+
+- `φ = 1.0` indicates perfect in-phase synchrony across patches.
+- `φ = 0.0` indicates complete compensatory anti-phase asynchrony (`σ_T = 0`).
+- For `n` independent equal-variance patches, `𝔼[φ] ≈ 1 / n`.
+- Returns `NaN` when all patches are temporally constant (`∑ σ_i == 0`).
+"""
+function loreau_synchrony(
+        X::AbstractMatrix{<:Real};
+        dims::Int = 1,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
+    M = _apply_patch_weights(_orient_patch_matrix(X, dims), weights)
+    T, n = size(M)
+    agg = Vector{Float64}(undef, T)
+    @inbounds for t in 1:T
+        s = 0.0
+        for j in 1:n
+            s += M[t, j]
+        end
+        agg[t] = s
+    end
+    var_tot = var(agg)
+    sum_sd = 0.0
+    for j in 1:n
+        vj = var(view(M, :, j))
+        sum_sd += sqrt(max(0.0, vj))
+    end
+    denom = sum_sd * sum_sd
+    denom > 0.0 || return NaN
+    return clamp(var_tot / denom, 0.0, 1.0)
+end
+
+"""
+    SpatialInsuranceResult
+
+Immutable spatial portfolio insurance summary returned by [`spatial_insurance_index`](@ref)
+(Loreau & de Mazancourt 2008; Wang & Loreau 2014).
+
+Fields:
+- `synchrony::Float64`: Loreau synchrony ``\\varphi = \\sigma_T^2 / (\\sum_i \\sigma_i)^2 \\in [0, 1]``.
+- `cv_buffering_ratio::Float64`: spatial portfolio CV buffering ratio
+  `mean_local_cv / aggregate_cv`, satisfying the exact Wang–Loreau identity
+  ``\\mathrm{CV}_\\alpha / \\mathrm{CV}_\\gamma = 1 / \\sqrt{\\varphi}`` whenever aggregate
+  mean and variability are positive.
+- `mean_local_cv::Float64`: biomass-weighted mean local coefficient of variation
+  ``\\mathrm{CV}_\\alpha = \\sum_i (\\mu_i / \\mu_T) \\mathrm{CV}_i = (\\sum_i \\sigma_i) / \\mu_T``.
+- `unweighted_local_cv::Float64`: unweighted arithmetic mean of finite local patch CVs
+  ``\\sigma_i / \\mu_i``.
+- `unweighted_buffering_ratio::Float64`: `unweighted_local_cv / aggregate_cv`.
+- `aggregate_cv::Float64`: regional/metapopulation coefficient of variation
+  ``\\mathrm{CV}_\\gamma = \\sigma_T / \\mu_T``.
+- `aggregate_mean::Float64`: temporal mean of the aggregate trajectory ``\\mu_T``.
+- `aggregate_std::Float64`: temporal standard deviation of the aggregate trajectory ``\\sigma_T``.
+- `local_means::Vector{Float64}`: per-patch temporal means ``\\mu_i``.
+- `local_stds::Vector{Float64}`: per-patch temporal standard deviations ``\\sigma_i``.
+- `local_cvs::Vector{Float64}`: per-patch coefficients of variation ``\\sigma_i / \\mu_i``
+  (`NaN` where ``\\mu_i \\le 0``).
+- `n_patches::Int`: number of patches/species.
+- `n_steps::Int`: number of time steps.
+"""
+struct SpatialInsuranceResult
+    synchrony::Float64
+    cv_buffering_ratio::Float64
+    mean_local_cv::Float64
+    unweighted_local_cv::Float64
+    unweighted_buffering_ratio::Float64
+    aggregate_cv::Float64
+    aggregate_mean::Float64
+    aggregate_std::Float64
+    local_means::Vector{Float64}
+    local_stds::Vector{Float64}
+    local_cvs::Vector{Float64}
+    n_patches::Int
+    n_steps::Int
+end
+
+"""
+    spatial_insurance_index(X::AbstractMatrix{<:Real};
+                            dims::Int = 1, weights = nothing) -> SpatialInsuranceResult
+
+Evaluate Loreau & de Mazancourt (2008) / Wang & Loreau (2014) spatial portfolio insurance
+diagnostics on a patch-by-time abundance/biomass matrix `X` (`dims = 1`: `T × n` time by
+patches; `dims = 2`: `n × T` patches by time).
+
+Computes Loreau synchrony ``\\varphi = \\sigma_T^2 / (\\sum_i \\sigma_i)^2``, regional
+coefficient of variation ``\\mathrm{CV}_\\gamma = \\sigma_T / \\mu_T``, biomass-weighted
+local CV ``\\mathrm{CV}_\\alpha = (\\sum_i \\sigma_i) / \\mu_T``, and the portfolio
+buffering ratio `cv_buffering_ratio = mean_local_cv / aggregate_cv` (identically equal to
+`1 / sqrt(synchrony)` for positive-mean series).
+"""
+function spatial_insurance_index(
+        X::AbstractMatrix{<:Real};
+        dims::Int = 1,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
+    M = _apply_patch_weights(_orient_patch_matrix(X, dims), weights)
+    T, n = size(M)
+    agg = Vector{Float64}(undef, T)
+    @inbounds for t in 1:T
+        s = 0.0
+        for j in 1:n
+            s += M[t, j]
+        end
+        agg[t] = s
+    end
+
+    agg_mean = mean(agg)
+    agg_var = max(0.0, var(agg))
+    agg_std = sqrt(agg_var)
+
+    local_means = Vector{Float64}(undef, n)
+    local_stds = Vector{Float64}(undef, n)
+    local_cvs = Vector{Float64}(undef, n)
+    sum_sd = 0.0
+    cv_sum = 0.0
+    cv_cnt = 0
+    for j in 1:n
+        col = view(M, :, j)
+        μj = mean(col)
+        sj = sqrt(max(0.0, var(col)))
+        local_means[j] = μj
+        local_stds[j] = sj
+        sum_sd += sj
+        if μj > 0.0
+            cvj = sj / μj
+            local_cvs[j] = cvj
+            cv_sum += cvj
+            cv_cnt += 1
+        else
+            local_cvs[j] = NaN
+        end
+    end
+
+    denom = sum_sd * sum_sd
+    phi = denom > 0.0 ? clamp(agg_var / denom, 0.0, 1.0) : NaN
+    agg_cv = agg_mean > 0.0 ? (agg_std / agg_mean) : NaN
+    w_local_cv = agg_mean > 0.0 ? (sum_sd / agg_mean) : NaN
+    u_local_cv = cv_cnt > 0 ? (cv_sum / cv_cnt) : NaN
+
+    cv_buf = if isfinite(w_local_cv) && isfinite(agg_cv) && agg_cv > 0.0
+        w_local_cv / agg_cv
+    elseif isfinite(w_local_cv) && w_local_cv > 0.0 && agg_cv == 0.0
+        Inf
+    else
+        NaN
+    end
+    u_buf = if isfinite(u_local_cv) && isfinite(agg_cv) && agg_cv > 0.0
+        u_local_cv / agg_cv
+    elseif isfinite(u_local_cv) && u_local_cv > 0.0 && agg_cv == 0.0
+        Inf
+    else
+        NaN
+    end
+
+    return SpatialInsuranceResult(
+        phi, cv_buf, w_local_cv, u_local_cv, u_buf, agg_cv,
+        agg_mean, agg_std, local_means, local_stds, local_cvs, n, T
+    )
+end
+
+"""
+    DispersalRescueWindow
+
+Immutable summary of a dispersal-rate sweep returned by [`dispersal_rescue_window`](@ref),
+identifying the intermediate-dispersal regime where Loreau spatial insurance rescues
+metapopulation persistence before excessive dispersal re-synchronises patches.
+
+Fields:
+- `d_grid::Vector{Float64}`: sorted dispersal rates evaluated.
+- `mean_abundance::Vector{Float64}`: mean patch abundance/biomass at each dispersal rate.
+- `min_abundance::Vector{Float64}`: minimum observed patch abundance/biomass at each rate.
+- `synchrony::Vector{Float64}`: Loreau synchrony ``\\varphi(d)`` at each rate.
+- `cv_buffering_ratio::Vector{Float64}`: spatial insurance CV buffering ratio at each rate.
+- `aggregate_cv::Vector{Float64}`: regional CV at each rate.
+- `mean_local_cv::Vector{Float64}`: biomass-weighted local CV at each rate.
+- `persisted::BitVector`: `true` where `mean_abundance[k] >= persistence_threshold`.
+- `rescue_indices::Vector{Int}`: indices of the primary contiguous persisting rescue window
+  containing `d_optimal_abundance`.
+- `d_min::Float64`: lower bound of the rescue window (`NaN` if no rate persists).
+- `d_max::Float64`: upper bound of the rescue window (`NaN` if no rate persists).
+- `d_optimal_abundance::Float64`: dispersal rate maximising `mean_abundance` (`NaN` if none
+  persists).
+- `d_optimal_buffering::Float64`: persisting dispersal rate maximising `cv_buffering_ratio`
+  (`NaN` if none).
+- `peak_abundance::Float64`: maximum `mean_abundance` across `d_grid`.
+- `peak_buffering_ratio::Float64`: maximum finite `cv_buffering_ratio` inside the persisting
+  regime (`NaN` if none).
+- `low_dispersal_collapse::Bool`: `true` if the lowest dispersal rate `d_grid[1]` fails to
+  persist while a higher dispersal rate persists.
+- `high_dispersal_collapse::Bool`: `true` if the highest dispersal rate `d_grid[end]` fails
+  to persist while a lower dispersal rate persists (dispersal-induced synchronisation collapse).
+- `is_bounded_window::Bool`: `low_dispersal_collapse && high_dispersal_collapse`, confirming
+  a bounded intermediate-dispersal rescue window.
+- `persistence_threshold::Float64`: abundance threshold used to classify persistence.
+"""
+struct DispersalRescueWindow
+    d_grid::Vector{Float64}
+    mean_abundance::Vector{Float64}
+    min_abundance::Vector{Float64}
+    synchrony::Vector{Float64}
+    cv_buffering_ratio::Vector{Float64}
+    aggregate_cv::Vector{Float64}
+    mean_local_cv::Vector{Float64}
+    persisted::BitVector
+    rescue_indices::Vector{Int}
+    d_min::Float64
+    d_max::Float64
+    d_optimal_abundance::Float64
+    d_optimal_buffering::Float64
+    peak_abundance::Float64
+    peak_buffering_ratio::Float64
+    low_dispersal_collapse::Bool
+    high_dispersal_collapse::Bool
+    is_bounded_window::Bool
+    persistence_threshold::Float64
+end
+
+function _eval_rescue_point(
+        res,
+        dims::Int,
+        weights::Union{Nothing, AbstractVector{<:Real}}
+    )
+    if res isa AbstractMatrix{<:Real}
+        M = _orient_patch_matrix(res, dims)
+        ins = spatial_insurance_index(M; dims = 1, weights = weights)
+        return mean(M), minimum(M), ins.synchrony, ins.cv_buffering_ratio,
+            ins.aggregate_cv, ins.mean_local_cv
+    elseif res isa NamedTuple
+        if haskey(res, :trajectory) && res.trajectory isa AbstractMatrix{<:Real}
+            M = _orient_patch_matrix(res.trajectory, dims)
+            ins = spatial_insurance_index(M; dims = 1, weights = weights)
+            ma = haskey(res, :mean_abundance) ? Float64(res.mean_abundance) : mean(M)
+            mn = haskey(res, :min_abundance) ? Float64(res.min_abundance) : minimum(M)
+            return ma, mn, ins.synchrony, ins.cv_buffering_ratio,
+                ins.aggregate_cv, ins.mean_local_cv
+        else
+            ma = if haskey(res, :mean_abundance)
+                Float64(res.mean_abundance)
+            elseif haskey(res, :biomass)
+                Float64(res.biomass)
+            else
+                throw(
+                    ArgumentError(
+                        "sim_fn NamedTuple output must provide `:trajectory`, `:mean_abundance`, or `:biomass`"
+                    )
+                )
+            end
+            mn = haskey(res, :min_abundance) ? Float64(res.min_abundance) : ma
+            phi = haskey(res, :synchrony) ? Float64(res.synchrony) : NaN
+            buf = if haskey(res, :cv_buffering_ratio)
+                Float64(res.cv_buffering_ratio)
+            elseif haskey(res, :insurance_ratio)
+                Float64(res.insurance_ratio)
+            elseif isfinite(phi) && phi > 0.0
+                1.0 / sqrt(phi)
+            else
+                NaN
+            end
+            acv = haskey(res, :aggregate_cv) ? Float64(res.aggregate_cv) : NaN
+            lcv = haskey(res, :mean_local_cv) ? Float64(res.mean_local_cv) : NaN
+            return ma, mn, phi, buf, acv, lcv
+        end
+    else
+        throw(
+            ArgumentError(
+                "sim_fn(d) must return an AbstractMatrix{<:Real} or NamedTuple, got $(typeof(res))"
+            )
+        )
+    end
+end
+
+"""
+    dispersal_rescue_window(sim_fn, d_grid::AbstractVector{<:Real};
+                            persistence_threshold::Real = 1.0e-3,
+                            dims::Int = 1, weights = nothing) -> DispersalRescueWindow
+
+Sweep dispersal rates `d ∈ d_grid` through a metacommunity simulator `sim_fn(d)` to diagnose
+the Loreau spatial-insurance rescue window `[d_min, d_max]` — the bounded intermediate
+dispersal regime where asynchronous source–sink rescue prevents Allee/stochastic collapse
+before excessive dispersal re-synchronises patches (`φ → 1`) and collapses persistence.
+
+`sim_fn(d)` may return either:
+- a patch-by-time abundance matrix `X` (`dims = 1`: `T × n`; `dims = 2`: `n × T`), from
+  which [`spatial_insurance_index`](@ref) and mean/minimum abundance are computed; or
+- a `NamedTuple` containing `:trajectory` (a matrix) or precomputed summary fields
+  (`:mean_abundance` or `:biomass`, plus optional `:min_abundance`, `:synchrony`,
+  `:cv_buffering_ratio`, `:aggregate_cv`, `:mean_local_cv`).
+"""
+function dispersal_rescue_window(
+        sim_fn,
+        d_grid::AbstractVector{<:Real};
+        persistence_threshold::Real = 1.0e-3,
+        dims::Int = 1,
+        weights::Union{Nothing, AbstractVector{<:Real}} = nothing
+    )
+    isempty(d_grid) && throw(ArgumentError("d_grid must be non-empty"))
+    ds = sort!(Float64[Float64(d) for d in d_grid])
+    all(x -> isfinite(x) && x >= 0.0, ds) ||
+        throw(ArgumentError("d_grid entries must be finite and nonnegative"))
+    thr = Float64(persistence_threshold)
+    (isfinite(thr) && thr >= 0.0) ||
+        throw(ArgumentError("persistence_threshold must be finite and nonnegative, got $persistence_threshold"))
+
+    K = length(ds)
+    mean_ab = Vector{Float64}(undef, K)
+    min_ab = Vector{Float64}(undef, K)
+    syncs = Vector{Float64}(undef, K)
+    bufs = Vector{Float64}(undef, K)
+    agg_cvs = Vector{Float64}(undef, K)
+    loc_cvs = Vector{Float64}(undef, K)
+    pers = BitVector(undef, K)
+
+    for k in 1:K
+        ma, mn, phi, buf, acv, lcv = _eval_rescue_point(sim_fn(ds[k]), dims, weights)
+        mean_ab[k] = ma
+        min_ab[k] = mn
+        syncs[k] = phi
+        bufs[k] = buf
+        agg_cvs[k] = acv
+        loc_cvs[k] = lcv
+        pers[k] = isfinite(ma) && ma >= thr
+    end
+
+    peak_ab = maximum(mean_ab)
+    any_pers = any(pers)
+    if !any_pers
+        return DispersalRescueWindow(
+            ds, mean_ab, min_ab, syncs, bufs, agg_cvs, loc_cvs, pers,
+            Int[], NaN, NaN, NaN, NaN, peak_ab, NaN,
+            false, false, false, thr
+        )
+    end
+
+    # Find optimal persisting dispersal rate by mean abundance, then expand contiguous window
+    best_ab_idx = 0
+    best_ab_val = -Inf
+    for k in 1:K
+        if pers[k] && mean_ab[k] > best_ab_val
+            best_ab_val = mean_ab[k]
+            best_ab_idx = k
+        end
+    end
+    lo = best_ab_idx
+    while lo > 1 && pers[lo - 1]
+        lo -= 1
+    end
+    hi = best_ab_idx
+    while hi < K && pers[hi + 1]
+        hi += 1
+    end
+    win_idx = collect(lo:hi)
+
+    best_buf_idx = 0
+    best_buf_val = -Inf
+    for k in 1:K
+        if pers[k] && isfinite(bufs[k]) && bufs[k] > best_buf_val
+            best_buf_val = bufs[k]
+            best_buf_idx = k
+        end
+    end
+    d_opt_buf = best_buf_idx > 0 ? ds[best_buf_idx] : NaN
+    peak_buf = best_buf_idx > 0 ? best_buf_val : NaN
+
+    low_col = !pers[1]
+    high_col = !pers[K]
+    return DispersalRescueWindow(
+        ds, mean_ab, min_ab, syncs, bufs, agg_cvs, loc_cvs, pers,
+        win_idx, ds[lo], ds[hi], ds[best_ab_idx], d_opt_buf,
+        peak_ab, peak_buf, low_col, high_col, low_col && high_col, thr
+    )
+end

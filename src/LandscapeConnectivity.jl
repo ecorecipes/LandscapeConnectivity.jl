@@ -46,7 +46,8 @@ using EcologicalInterfaces: EcologicalInterfaces, AbstractEcologicalAction,
     spatial_resolution, with_parameters
 using ForwardDiff: ForwardDiff
 using Graphs: Graphs
-using LinearAlgebra: Diagonal, Symmetric, cholesky, dot, eigen, issuccess, lu, mul!, norm
+using LinearAlgebra: Diagonal, Symmetric, cholesky, dot, eigen, eigvals, issuccess, lu, mul!,
+    norm
 using LogExpFunctions: logsumexp
 using Logging: @warn
 using Optim: Optim
@@ -73,7 +74,8 @@ export graph_laplacian, effective_resistance, pairwise_resistance_matrix
 export commute_distance, pairwise_commute_matrix
 export current_density_map, omnidirectional_current_map
 export boundary_nodes, open_network_from_surface, schur_complement_network,
-    glue_resistance_networks, resistance_to_migration_matrix
+    glue_resistance_networks, resistance_to_migration_matrix,
+    DispersalLaplacian, resistance_to_dispersal_laplacian
 
 # Habitat availability indices (Saura & Pascual-Hortal 2007; Saura & Rubio 2010)
 export HabitatNetwork, PatchImportance
@@ -91,9 +93,10 @@ export label_patches, patch_metrics, class_metrics, landscape_metrics
 
 # Spatially realistic metapopulations (Hanski 1994; Hanski & Ovaskainen 2000)
 export MetapopulationLandscape, MetapopulationCapacity, MetapopulationEquilibrium,
-    IFMSimulation
+    IFMSimulation, SpatialInsuranceResult, DispersalRescueWindow
 export metapopulation_capacity, patch_removal_capacity, metapopulation_persists,
-    ifm_equilibrium, simulate_ifm
+    ifm_equilibrium, simulate_ifm, loreau_synchrony, spatial_insurance_index,
+    dispersal_rescue_window
 
 # Integrated Step-Selection Functions & movement simulation (Avgar et al. 2016)
 export StepData, ISSFResult, MovementTrajectory

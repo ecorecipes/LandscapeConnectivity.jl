@@ -1152,3 +1152,344 @@ function resistance_to_migration_matrix(
     R_mat = pairwise_resistance_matrix(net.conductance, nodes)
     return resistance_to_migration_matrix(R_mat; alpha, stay_min, orientation)
 end
+
+# ------------------------------------------------------------------------------
+# Continuous-Time Diffusive Dispersal Laplacian (Circuit Conductance -> ODEs)
+# ------------------------------------------------------------------------------
+
+"""
+    DispersalLaplacian
+
+Immutable continuous-time diffusive dispersal operator returned by
+[`resistance_to_dispersal_laplacian`](@ref), bridging circuit-theory effective resistance
+and conductance networks directly into metacommunity ODEs ``\\dot{x} = f(x) + L x``.
+
+Fields:
+- `L::Matrix{Float64}`: `n × n` continuous-time dispersal Laplacian matrix with nonnegative
+  off-diagonal dispersal rates `L[i, j] = w[i, j]` (`i ≠ j`) and nonpositive diagonal
+  emigration rates `L[i, i]`.
+- `conductance::Matrix{Float64}`: `n × n` off-diagonal pairwise dispersal conductance/rate
+  matrix `W` (zeros on the diagonal).
+- `fiedler_value::Float64`: algebraic connectivity (second-smallest eigenvalue of `-L`,
+  strictly positive iff the patch network is connected).
+- `spectral_gap::Float64`: relaxation spectral gap `-Re(λ₂(L)) ≥ 0` controlling
+  spatial synchronisation rate across patches.
+- `eigenvalues::Vector{Float64}`: real parts of the eigenvalues of `L` sorted descending
+  (`0 ≈ λ₁ ≥ λ₂ ≥ ... ≥ λ_n`).
+- `max_col_sum::Float64`: `maximum(abs, sum(L; dims = 1))` (mass-conservation residual).
+- `max_row_sum::Float64`: `maximum(abs, sum(L; dims = 2))` (density-consensus residual).
+- `is_mass_conserving::Bool`: `true` iff `sum(L; dims = 1) ≈ 0` within tolerance.
+- `is_connected::Bool`: `true` iff `n == 1` or `fiedler_value > tol`.
+- `mode::Symbol`: construction mode (`:symmetric`, `:column_conserving`, or `:row_zero_sum`).
+- `node_names::Vector{Symbol}`: patch / terminal node labels.
+- `species_laplacians::Union{Nothing, Dict{Symbol, Matrix{Float64}}}`: optional dictionary
+  mapping species symbols to scaled dispersal Laplacians `s_k * L` when `species_weights`
+  is supplied.
+"""
+struct DispersalLaplacian
+    L::Matrix{Float64}
+    conductance::Matrix{Float64}
+    fiedler_value::Float64
+    spectral_gap::Float64
+    eigenvalues::Vector{Float64}
+    max_col_sum::Float64
+    max_row_sum::Float64
+    is_mass_conserving::Bool
+    is_connected::Bool
+    mode::Symbol
+    node_names::Vector{Symbol}
+    species_laplacians::Union{Nothing, Dict{Symbol, Matrix{Float64}}}
+end
+
+Base.Matrix(d::DispersalLaplacian) = copy(d.L)
+Base.size(d::DispersalLaplacian) = size(d.L)
+Base.size(d::DispersalLaplacian, dim::Integer) = size(d.L, dim)
+Base.:*(d::DispersalLaplacian, x::AbstractVector{<:Real}) = d.L * Float64.(x)
+
+function _parse_species_weights(species_weights)
+    species_weights === nothing && return nothing
+    out = Dict{Symbol, Float64}()
+    pairs_iter = if species_weights isa NamedTuple || species_weights isa AbstractDict
+        pairs(species_weights)
+    elseif species_weights isa AbstractVector{<:Pair}
+        species_weights
+    else
+        throw(
+            ArgumentError(
+                "species_weights must be nothing, a NamedTuple, AbstractDict, or Vector{<:Pair}, " *
+                    "got $(typeof(species_weights))"
+            )
+        )
+    end
+    for (k, v) in pairs_iter
+        vf = Float64(v)
+        (isfinite(vf) && vf >= 0.0) ||
+            throw(ArgumentError("species weight for :$k must be finite and nonnegative, got $v"))
+        out[Symbol(k)] = vf
+    end
+    return out
+end
+
+"""
+    resistance_to_dispersal_laplacian(M::AbstractMatrix{<:Real};
+                                      input::Symbol = :resistance,
+                                      kernel::Symbol = :inverse,
+                                      alpha::Real = 1.0,
+                                      rate_scale::Real = 1.0,
+                                      mode::Symbol = :symmetric,
+                                      patch_weights = nothing,
+                                      species_weights = nothing,
+                                      node_names = nothing,
+                                      tol::Real = 1.0e-10) -> DispersalLaplacian
+    resistance_to_dispersal_laplacian(net::OpenResistanceNetwork,
+                                      nodes = boundary_nodes(net);
+                                      method::Symbol = :kron,
+                                      kwargs...) -> DispersalLaplacian
+    resistance_to_dispersal_laplacian(surf::ResistanceSurface,
+                                      nodes::AbstractVector;
+                                      directions::Int = 8,
+                                      combine::Symbol = :harmonic,
+                                      kwargs...) -> DispersalLaplacian
+
+Convert a pairwise effective-resistance matrix (or conductance matrix) into a continuous-time
+diffusive dispersal Laplacian [`DispersalLaplacian`](@ref) for metacommunity ODEs
+``\\dot{x} = f(x) + L x``.
+
+Off-diagonal dispersal rates `w[i, j]` (`i ≠ j`) are constructed from `M` as:
+- `input = :resistance` (default):
+  - `kernel = :inverse` (default): exact circuit conductance `w[i, j] = rate_scale / M[i, j]`
+    (`0.0` when `M[i, j] == Inf`; finite off-diagonal resistances must be strictly positive);
+  - `kernel = :exponential`: `w[i, j] = rate_scale * exp(-alpha * M[i, j])` (`0.0` when
+    `M[i, j] == Inf`).
+- `input = :conductance`: `w[i, j] = rate_scale * M[i, j]` directly (ignoring diagonal).
+
+Diagonal entries and conservation mode (`mode`):
+- `:symmetric` (default): symmetrises `W = 0.5 * (W + W')` and sets
+  `L[i, i] = -∑_{j ≠ i} W[i, j]`, yielding both exact mass conservation (`sum(L; dims = 1) ≈ 0`)
+  and exact uniform-density consensus (`sum(L; dims = 2) ≈ 0`).
+- `:column_conserving`: optionally divides emigration from patch `j` by `patch_weights[j]`
+  and sets `L[j, j] = -∑_{i ≠ j} L[i, j]`, guaranteeing exact mass conservation
+  `sum(L; dims = 1) ≈ 0`.
+- `:row_zero_sum`: optionally divides immigration into patch `i` by `patch_weights[i]` and
+  sets `L[i, i] = -∑_{j ≠ i} L[i, j]`, guaranteeing `sum(L; dims = 2) ≈ 0` (`L * ones(n) ≈ 0`).
+
+For an [`OpenResistanceNetwork`](@ref), `method = :kron` (default) uses exact Schur-complement
+Kron reduction ([`schur_complement_network`](@ref)) onto `nodes` before forming `L`, preserving
+all multi-terminal effective resistances and Kirchhoff conservation; `method = :pairwise` uses
+[`pairwise_resistance_matrix`](@ref).
+"""
+function resistance_to_dispersal_laplacian(
+        M::AbstractMatrix{<:Real};
+        input::Symbol = :resistance,
+        kernel::Symbol = :inverse,
+        alpha::Real = 1.0,
+        rate_scale::Real = 1.0,
+        mode::Symbol = :symmetric,
+        patch_weights::Union{Nothing, AbstractVector{<:Real}} = nothing,
+        species_weights = nothing,
+        node_names::Union{Nothing, AbstractVector} = nothing,
+        tol::Real = 1.0e-10
+    )
+    n, m = size(M)
+    (n >= 1 && n == m) ||
+        throw(
+        ResistanceDomainError(
+            :M, size(M),
+            "input matrix must be non-empty and square, got $(size(M))"
+        )
+    )
+    input in (:resistance, :conductance) ||
+        throw(ArgumentError("input must be :resistance or :conductance, got :$input"))
+    kernel in (:inverse, :exponential) ||
+        throw(ArgumentError("kernel must be :inverse or :exponential, got :$kernel"))
+    mode in (:symmetric, :column_conserving, :row_zero_sum) ||
+        throw(ArgumentError("mode must be :symmetric, :column_conserving, or :row_zero_sum, got :$mode"))
+
+    rs = Float64(rate_scale)
+    (isfinite(rs) && rs >= 0.0) ||
+        throw(ArgumentError("rate_scale must be finite and nonnegative, got $rate_scale"))
+    af = Float64(alpha)
+    (isfinite(af) && af >= 0.0) ||
+        throw(ArgumentError("alpha must be finite and nonnegative, got $alpha"))
+    tf = Float64(tol)
+    (isfinite(tf) && tf > 0.0) ||
+        throw(ArgumentError("tol must be finite and positive, got $tol"))
+
+    pw = if patch_weights === nothing
+        nothing
+    else
+        length(patch_weights) == n ||
+            throw(DimensionMismatch("patch_weights length ($(length(patch_weights))) must match matrix size ($n)"))
+        v = Float64[Float64(x) for x in patch_weights]
+        all(x -> isfinite(x) && x > 0.0, v) ||
+            throw(ArgumentError("patch_weights must be finite and strictly positive"))
+        v
+    end
+
+    nnames = if node_names === nothing
+        Symbol[Symbol(:patch_, i) for i in 1:n]
+    else
+        length(node_names) == n ||
+            throw(DimensionMismatch("node_names length ($(length(node_names))) must match matrix size ($n)"))
+        Symbol[Symbol(x) for x in node_names]
+    end
+
+    sp_w = _parse_species_weights(species_weights)
+
+    W = zeros(Float64, n, n)
+    if input === :resistance
+        @inbounds for j in 1:n, i in 1:n
+            v = Float64(M[i, j])
+            if isnan(v) || v < 0.0
+                throw(
+                    ResistanceDomainError(
+                        :M, v,
+                        "resistance M[$i, $j] must lie in [0, Inf], got $v"
+                    )
+                )
+            end
+            i == j && continue
+            if isinf(v)
+                W[i, j] = 0.0
+            elseif kernel === :inverse
+                v > 0.0 ||
+                    throw(
+                    ResistanceDomainError(
+                        :M, v,
+                        "off-diagonal resistance M[$i, $j] must be strictly positive for kernel = :inverse"
+                    )
+                )
+                W[i, j] = rs / v
+            else
+                W[i, j] = rs * exp(-af * v)
+            end
+        end
+    else
+        @inbounds for j in 1:n, i in 1:n
+            v = Float64(M[i, j])
+            if !isfinite(v) || v < 0.0
+                throw(
+                    ResistanceDomainError(
+                        :M, v,
+                        "conductance M[$i, $j] must be finite and nonnegative, got $v"
+                    )
+                )
+            end
+            i == j && continue
+            W[i, j] = rs * v
+        end
+    end
+
+    if mode === :symmetric
+        W = 0.5 .* (W .+ transpose(W))
+    end
+
+    L = zeros(Float64, n, n)
+    if mode === :symmetric
+        @inbounds for j in 1:n
+            col_s = 0.0
+            for i in 1:n
+                i == j && continue
+                w = W[i, j]
+                L[i, j] = w
+                col_s += w
+            end
+            L[j, j] = -col_s
+        end
+    elseif mode === :column_conserving
+        @inbounds for j in 1:n
+            inv_wj = pw === nothing ? 1.0 : (1.0 / pw[j])
+            col_s = 0.0
+            for i in 1:n
+                i == j && continue
+                w = W[i, j] * inv_wj
+                L[i, j] = w
+                col_s += w
+            end
+            L[j, j] = -col_s
+        end
+    else # :row_zero_sum
+        @inbounds for i in 1:n
+            inv_wi = pw === nothing ? 1.0 : (1.0 / pw[i])
+            row_s = 0.0
+            for j in 1:n
+                i == j && continue
+                w = W[i, j] * inv_wi
+                L[i, j] = w
+                row_s += w
+            end
+            L[i, i] = -row_s
+        end
+    end
+
+    # Eigenvalues, algebraic connectivity (Fiedler value), and conservation diagnostics
+    is_sym = norm(L - transpose(L), Inf) <= 1.0e-11 * max(1.0, norm(L, Inf))
+    eigs = if n == 1
+        Float64[L[1, 1]]
+    elseif is_sym
+        Ls = 0.5 .* (L .+ transpose(L))
+        sort!(Float64.(eigvals(Symmetric(Ls))); rev = true)
+    else
+        sort!(Float64.(real.(eigvals(L))); rev = true)
+    end
+    fiedler = n >= 2 ? max(0.0, -eigs[2]) : 0.0
+    max_csum = maximum(abs, sum(L; dims = 1))
+    max_rsum = maximum(abs, sum(L; dims = 2))
+    scale_ref = max(1.0, norm(L, Inf))
+    is_cons = max_csum <= tf * scale_ref
+    is_conn = (n == 1) || (fiedler > tf)
+
+    sp_laps = if sp_w === nothing
+        nothing
+    else
+        Dict{Symbol, Matrix{Float64}}(k => v .* L for (k, v) in sp_w)
+    end
+
+    return DispersalLaplacian(
+        L, W, fiedler, fiedler, eigs, max_csum, max_rsum, is_cons, is_conn,
+        mode, nnames, sp_laps
+    )
+end
+
+function resistance_to_dispersal_laplacian(
+        net::OpenResistanceNetwork,
+        nodes::AbstractVector{<:Integer} = begin
+            bn = boundary_nodes(net)
+            isempty(bn) ? collect(1:length(net.node_names)) : bn
+        end;
+        method::Symbol = :kron,
+        kwargs...
+    )
+    method in (:kron, :pairwise) ||
+        throw(ArgumentError("method must be :kron or :pairwise, got :$method"))
+    idx = Int[Int(u) for u in nodes]
+    isempty(idx) && throw(ArgumentError("nodes must be non-empty"))
+    nnames = Symbol[net.node_names[u] for u in idx]
+    if method === :kron
+        W_mat = if length(idx) == length(net.node_names) && idx == collect(1:length(net.node_names))
+            Matrix{Float64}(net.conductance)
+        else
+            red = schur_complement_network(net; keep_nodes = idx)
+            Matrix{Float64}(red.conductance)
+        end
+        return resistance_to_dispersal_laplacian(
+            W_mat; input = :conductance, node_names = nnames, kwargs...
+        )
+    else
+        R_mat = pairwise_resistance_matrix(net.conductance, idx)
+        return resistance_to_dispersal_laplacian(
+            R_mat; input = :resistance, node_names = nnames, kwargs...
+        )
+    end
+end
+
+function resistance_to_dispersal_laplacian(
+        surf::ResistanceSurface,
+        nodes::AbstractVector;
+        directions::Int = 8,
+        combine::Symbol = :harmonic,
+        kwargs...
+    )
+    R_mat = pairwise_resistance_matrix(surf, nodes; directions, combine)
+    return resistance_to_dispersal_laplacian(R_mat; input = :resistance, kwargs...)
+end
